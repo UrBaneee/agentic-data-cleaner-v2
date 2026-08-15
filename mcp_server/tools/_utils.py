@@ -1,6 +1,8 @@
 # mcp_server/tools/_utils.py
 from __future__ import annotations
 
+import os
+import uuid
 from pathlib import Path
 from datetime import datetime, timezone
 import json
@@ -127,7 +129,7 @@ def ingest_dataset(dataset_path: str, output_dir: str | None = None) -> str:
     out_dir = Path(output_dir) if output_dir else p.parent
     out_dir.mkdir(parents=True, exist_ok=True)
     csv_path = out_dir / csv_name
-    df.to_csv(csv_path, index=False)
+    write_csv(df, csv_path)
     label = suffix.lstrip(".").upper()
     print(
         f"📄 Converted {label} → CSV: {csv_path}  "
@@ -136,12 +138,33 @@ def ingest_dataset(dataset_path: str, output_dir: str | None = None) -> str:
     return str(csv_path)
 
 
+def _atomic_replace(out_path: Path, write_fn) -> None:
+    """
+    Write via a same-directory temp file + os.replace(), so a reader (MAEDA,
+    polling the filesystem) never observes a partially-written file — os.replace
+    is atomic on POSIX and Windows as long as source and destination are on
+    the same filesystem, which a same-directory temp file guarantees.
+    write_fn(tmp_path) must fully write and close its own content.
+    ECOSYSTEM_INTEGRATION_PLAN.md 附录 D C3: "MAEDA 不读半成品".
+    """
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = out_path.parent / f".{out_path.name}.{uuid.uuid4().hex[:8]}.tmp"
+    try:
+        write_fn(tmp_path)
+        os.replace(tmp_path, out_path)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+
 def write_csv(df: pd.DataFrame, out_path: Path) -> str:
-    df.to_csv(out_path, index=False)
+    _atomic_replace(out_path, lambda tmp: df.to_csv(tmp, index=False))
     return str(out_path)
 
 
 def write_json(payload: dict, out_path: Path) -> str:
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False))
+    _atomic_replace(
+        out_path,
+        lambda tmp: tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8"),
+    )
     return str(out_path)

@@ -21,8 +21,10 @@ Usage:
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
+import re
 import sys
 import os
 import traceback
@@ -60,11 +62,70 @@ mcp = FastMCP("agentic-data-cleaner")
 # Helpers
 # ===================================================================
 
+class InvalidRunIdError(ValueError):
+    """run_id fails the safe-slug check (定案 #16) — rejected, not sanitized."""
+
+
+_RUN_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
+
+
+def _resolve_run_dir(label: str, run_id: str = "", artifact_root: str = "") -> str:
+    """
+    附录 D C3 / 定案 #16: MAEDA passes run_id + artifact_root so a whole
+    pipeline run gets one independent, absolute-path artifact tree (needed
+    for concurrent trial isolation, and so MAEDA has a stable place to look
+    for output rather than parsing a relative path it can't resolve — the
+    F1 bug: cleaned_path used to be relative to *this process's* CWD, not
+    MAEDA's). Not passing run_id (CLI, direct tool calls, existing tests)
+    keeps working exactly as before, just now returning an absolute path.
+
+    run_id must be a safe slug — no path separators, no "..". Path-joining
+    a string that can't contain "/" can't escape artifact_root, so this is
+    the sole validation needed (rejecting is safer than silently sanitizing
+    a caller-supplied identifier into something else).
+    """
+    if run_id:
+        if not _RUN_ID_RE.match(run_id):
+            raise InvalidRunIdError(
+                f"run_id must match {_RUN_ID_RE.pattern!r} (letters, digits, "
+                f"'_', '-' only — no path separators or '..'), got {run_id!r}"
+            )
+        root = Path(artifact_root).resolve() if artifact_root else (Path.cwd() / "artifacts" / "runs").resolve()
+        run_dir = root / run_id
+    else:
+        auto_id = f"run_{label}_{int(time.time())}_{uuid.uuid4().hex[:6]}"
+        run_dir = (Path.cwd() / "artifacts" / "runs" / auto_id).resolve()
+
+    run_dir.mkdir(parents=True, exist_ok=True)
+    return str(run_dir)
+
+
 def _default_run_dir(label: str = "mcp") -> str:
-    run_id = f"run_{label}_{int(time.time())}_{uuid.uuid4().hex[:6]}"
-    run_dir = str(Path("artifacts/runs") / run_id)
-    Path(run_dir).mkdir(parents=True, exist_ok=True)
-    return run_dir
+    """Internal tools (normalize_schema, handle_missing, ...) don't take
+    run_id/artifact_root — MAEDA never calls them directly."""
+    return _resolve_run_dir(label)
+
+
+def _sha256_file(path: str) -> Optional[str]:
+    """None if the file can't be read — caller must treat that as
+    "unknown", never coerce it into a fake hash."""
+    if not path:
+        return None
+    try:
+        h = hashlib.sha256()
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 16), b""):
+                h.update(chunk)
+        return h.hexdigest()
+    except OSError:
+        return None
+
+
+def _file_size(path: str) -> Optional[int]:
+    try:
+        return Path(path).stat().st_size if path else None
+    except OSError:
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -149,7 +210,7 @@ def _ingest(dataset_path: str, run_dir: str) -> str:
 # ===================================================================
 
 @mcp.tool()
-async def profile_dataset(dataset_path: str) -> dict:
+async def profile_dataset(dataset_path: str, run_id: str = "", artifact_root: str = "") -> dict:
     """Profile a dataset and detect data quality issues.
 
     Analyzes a dataset file and returns per-column statistics and
@@ -158,6 +219,11 @@ async def profile_dataset(dataset_path: str) -> dict:
 
     Args:
         dataset_path: Absolute path to the dataset file.
+        run_id: Optional caller-supplied run identifier (定案 #16) — safe
+            slug only (letters/digits/'_'/'-'), no path separators. Auto-generated
+            if empty.
+        artifact_root: Optional root directory run_id resolves under. Ignored
+            if run_id is empty.
 
     Returns:
         row_count: Number of rows.
@@ -170,7 +236,7 @@ async def profile_dataset(dataset_path: str) -> dict:
     try:
         from mcp_server.tools.profiling import run as profiling_run
 
-        run_dir = _default_run_dir("profile")
+        run_dir = _resolve_run_dir("profile", run_id, artifact_root)
         csv_path = _ingest(dataset_path, run_dir)
         result = profiling_run(dataset_path=csv_path, params={}, run_dir=run_dir)
         profile = result.get("profile", result)
@@ -225,6 +291,8 @@ async def profile_dataset(dataset_path: str) -> dict:
 async def get_cleaning_plan(
     dataset_path: str,
     planner_mode: str = "rule",
+    run_id: str = "",
+    artifact_root: str = "",
 ) -> dict:
     """Generate a cleaning plan for a dataset without executing it.
 
@@ -234,6 +302,9 @@ async def get_cleaning_plan(
     Args:
         dataset_path: Absolute path to the dataset file.
         planner_mode: 'rule' for deterministic planner, 'llm' for LLM-driven.
+        run_id: Optional caller-supplied run identifier (定案 #16) — safe
+            slug only, no path separators. Auto-generated if empty.
+        artifact_root: Optional root directory run_id resolves under.
 
     Returns:
         steps: List of planned cleaning operations, each with
@@ -245,7 +316,7 @@ async def get_cleaning_plan(
         from agent.planner import CleaningPlanner
         from agent.skill_registry import SkillRegistry
 
-        run_dir = _default_run_dir("plan")
+        run_dir = _resolve_run_dir("plan", run_id, artifact_root)
         csv_path = _ingest(dataset_path, run_dir)
 
         # --- Step 1: Profile ---
@@ -344,6 +415,8 @@ async def clean_dataset(
     plan: str = "",
     planner_mode: str = "rule",
     max_rounds: int = 1,
+    run_id: str = "",
+    artifact_root: str = "",
 ) -> dict:
     """Run the full cleaning pipeline on a dataset.
 
@@ -356,11 +429,25 @@ async def clean_dataset(
         plan: Optional plan JSON string (from get_cleaning_plan). If empty, auto-generates.
         planner_mode: 'rule' for deterministic planner, 'llm' for LLM-driven.
         max_rounds: Maximum cleaning rounds with auto-feedback (default 1).
+        run_id: Optional caller-supplied run identifier (定案 #16) — safe
+            slug only (letters/digits/'_'/'-'), no path separators. Every
+            path in the response is absolute regardless of this — passing
+            run_id just lets the caller predict/reuse the artifact location.
+            Auto-generated if empty.
+        artifact_root: Optional root directory run_id resolves under.
 
     Returns:
-        cleaned_path: Path to the cleaned CSV file.
+        cleaned_path: Absolute path to the cleaned CSV file.
         changes_summary: Summary of all cleaning operations performed.
         rows_affected: Number of rows changed/removed.
+        needs_review: True if any step in this run needs manual review.
+        execution_plan: {plan_id, planner_mode_requested, planner_mode_used,
+            planner_fallback_reason, steps[]} — the plan actually used,
+            separate from changes_summary (results) and executed_steps
+            (outcomes per step) — #17: these are three different concepts.
+        input_sha256/output_sha256/output_bytes: self-computed content
+            hashes so a caller can detect a no-op round without re-reading
+            both files itself.
     """
     try:
         from agent.runner import run_two_stage
@@ -374,8 +461,7 @@ async def clean_dataset(
             except json.JSONDecodeError as exc:
                 return _error_response(ValueError(f"plan must be valid JSON: {exc}"))
 
-        run_id = f"run_mcp_{int(time.time())}_{uuid.uuid4().hex[:6]}"
-        run_root = str(Path("artifacts/runs") / run_id)
+        run_root = _resolve_run_dir("mcp", run_id, artifact_root)
 
         summary = run_two_stage(
             dataset_path=dataset_path,
@@ -386,6 +472,8 @@ async def clean_dataset(
         )
 
         cleaned_path = summary.get("final_dataset_path", "")
+        if cleaned_path:
+            cleaned_path = str(Path(cleaned_path).resolve())
 
         # --- Compute rows_affected ---
         from mcp_server.tools._utils import ingest_dataset
@@ -403,6 +491,12 @@ async def clean_dataset(
             cleaned_rows = 0
 
         rows_affected = abs(original_rows - cleaned_rows)
+
+        # --- Self-computed content hashes (定案 #16; cleaner has no other
+        # source of truth for "did the output actually change") ---
+        input_sha256 = _sha256_file(original_csv)
+        output_sha256 = _sha256_file(cleaned_path)
+        output_bytes = _file_size(cleaned_path)
 
         # --- Build changes_summary from scorecard + manifest ---
         changes_summary = {}
@@ -482,6 +576,30 @@ async def clean_dataset(
         except Exception:
             executed_steps = []
 
+        # --- execution_plan: the plan actually used, #17's target-state
+        # field, parallel to changes_summary (results) and executed_steps
+        # (outcomes). Unlike executed_steps this is NOT filtered to
+        # MUTATING_TOOLS -- it's meant as the full audit trail of what was
+        # planned, profiling/report steps included. ---
+        plan2 = summary.get("plan2") or {}
+        execution_plan = {
+            "plan_id": plan2.get("plan_id"),
+            "planner_mode_requested": summary.get("planner_mode_requested", planner_mode),
+            "planner_mode_used": summary.get("planner_mode_used"),
+            "planner_fallback_reason": summary.get("planner_fallback_reason"),
+            "steps": [
+                {
+                    "step_id": step.get("step_id"),
+                    "mcp_tool": step.get("mcp_tool"),
+                    "rationale": (step.get("decision") or {}).get("why"),
+                    "risk_level": (step.get("decision") or {}).get("risk_level"),
+                    "confidence": (step.get("decision") or {}).get("confidence"),
+                    "mutates_dataset": (step.get("effects") or {}).get("mutates_dataset", False),
+                }
+                for step in plan2.get("steps", [])
+            ],
+        }
+
         return {
             "cleaned_path": cleaned_path,
             "changes_summary": changes_summary,
@@ -491,6 +609,11 @@ async def clean_dataset(
             "run_root": run_root,
             "manifest_path": manifest_path,
             "executed_steps": executed_steps,
+            "needs_review": summary.get("needs_review_count", 0) > 0,
+            "execution_plan": execution_plan,
+            "input_sha256": input_sha256,
+            "output_sha256": output_sha256,
+            "output_bytes": output_bytes,
         }
 
     except Exception as e:
@@ -503,7 +626,7 @@ async def clean_dataset(
 # ===================================================================
 
 @mcp.tool()
-async def validate_quality(dataset_path: str) -> dict:
+async def validate_quality(dataset_path: str, run_id: str = "", artifact_root: str = "") -> dict:
     """Validate data quality of a dataset and return a quality score.
 
     Profiles the dataset, computes quality metrics (missing ratio,
@@ -512,6 +635,9 @@ async def validate_quality(dataset_path: str) -> dict:
 
     Args:
         dataset_path: Absolute path to the dataset file.
+        run_id: Optional caller-supplied run identifier (定案 #16) — safe
+            slug only, no path separators. Auto-generated if empty.
+        artifact_root: Optional root directory run_id resolves under.
 
     Returns:
         passed: True iff none of the TB0.5 v1 structural criteria (mean
@@ -527,7 +653,7 @@ async def validate_quality(dataset_path: str) -> dict:
         from mcp_server.tools.profiling import run as profiling_run
         import pandas as pd
 
-        run_dir = _default_run_dir("validate_quality")
+        run_dir = _resolve_run_dir("validate_quality", run_id, artifact_root)
         csv_path = _ingest(dataset_path, run_dir)
         result = profiling_run(dataset_path=csv_path, params={}, run_dir=run_dir)
         profile = result.get("profile", result)
@@ -594,6 +720,82 @@ async def validate_quality(dataset_path: str) -> dict:
     except Exception as e:
         logger.error("validate_quality failed: %s", e, exc_info=True)
         return _error_response(e)
+
+
+# ===================================================================
+# MAEDA Tool 5: health
+# ===================================================================
+#
+# 定案 #6 / 附录 D C5: MAEDA needs a capability-discovery point instead of
+# blindly requesting planner_mode="llm" and finding out only after a
+# clean_dataset call whether it actually worked (F2). Supported formats
+# list mirrors mcp_server/tools/_utils.py::_READERS plus the CSV pass-through.
+
+_SUPPORTED_FORMATS = [".csv", ".tsv", ".tab", ".xlsx", ".xls", ".json", ".jsonl", ".ndjson", ".parquet"]
+
+
+def _configured_llm_model() -> str:
+    return os.getenv("LLM_MODEL", "claude-sonnet-4-20250514")
+
+
+def _llm_key_present(model: Optional[str] = None) -> bool:
+    """Mirrors agent/llm_provider.py's own model-name -> env-var convention.
+    Only reports presence — never returns the key itself."""
+    model = model or _configured_llm_model()
+    if "claude" in model or "anthropic" in model:
+        return bool(os.getenv("ANTHROPIC_API_KEY"))
+    if "gpt" in model or "openai" in model:
+        return bool(os.getenv("OPENAI_API_KEY"))
+    # Other litellm-supported providers (Ollama, local models, ...) don't
+    # follow this two-provider convention and may need no key at all —
+    # treat as "nothing to check" rather than guessing wrong.
+    return True
+
+
+def _litellm_importable() -> bool:
+    try:
+        import litellm  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def _planner_modes_available() -> list[str]:
+    modes = ["rule"]
+    if _litellm_importable() and _llm_key_present():
+        modes.append("llm")
+    return modes
+
+
+@mcp.tool()
+async def health() -> dict:
+    """Report server status and capabilities MAEDA should check before
+    relying on optional features (定案 #6) — e.g. don't request
+    planner_mode="llm" unless "llm" appears in planner_modes_available.
+
+    Returns:
+        status: "ok" if the process is up and able to answer at all.
+        quality_contract_version: matches profile_dataset/validate_quality's
+            quality_contract_version field (附录 B).
+        planner_modes_available: subset of ["rule", "llm"] actually usable
+            right now — "llm" only appears if litellm is installed AND a
+            matching API key is present.
+        planner_mode_default: what clean_dataset/get_cleaning_plan use when
+            the caller doesn't pass planner_mode explicitly.
+        llm_model: configured LLM_MODEL (not validated against a live API call).
+        llm_key_present: whether an API key matching llm_model's provider is
+            set. The key itself is never returned.
+        supported_formats: file extensions ingest_dataset() accepts.
+    """
+    return {
+        "status": "ok",
+        "quality_contract_version": _QUALITY_CONTRACT_VERSION,
+        "planner_modes_available": _planner_modes_available(),
+        "planner_mode_default": os.getenv("PLANNER_MODE", "rule"),
+        "llm_model": _configured_llm_model(),
+        "llm_key_present": _llm_key_present(),
+        "supported_formats": _SUPPORTED_FORMATS,
+    }
 
 
 # ===================================================================
@@ -732,6 +934,34 @@ async def extract_patterns(dataset_path: str, run_dir: str = "") -> dict:
         return _error_response(e)
 
 
+def _validate_startup_config() -> None:
+    """
+    定案 #6: if the operator explicitly configured PLANNER_MODE=llm, fail
+    fast here if llm mode won't actually work — rather than silently
+    degrading every clean_dataset/get_cleaning_plan call to rule mode (F2)
+    with no one finding out until they notice the plans look suspiciously
+    generic. Not called at module import time (would break `from
+    mcp_server.mcp_app import ...` in tests regardless of local env vars) —
+    only from main(), i.e. actual process startup.
+    """
+    if os.getenv("PLANNER_MODE", "rule") != "llm":
+        return
+    if "llm" in _planner_modes_available():
+        return
+    reason = (
+        "litellm is not installed" if not _litellm_importable()
+        else f"no API key found for LLM_MODEL={_configured_llm_model()!r}"
+    )
+    logger.error(
+        "PLANNER_MODE=llm is configured but unusable (%s). Refusing to "
+        "start rather than silently degrading every clean_dataset call to "
+        "rule mode without anyone noticing (定案 #6). Fix the environment "
+        "or set PLANNER_MODE=rule.",
+        reason,
+    )
+    raise SystemExit(1)
+
+
 # ===================================================================
 # Entry point
 # ===================================================================
@@ -771,6 +1001,8 @@ Examples:
         help="Port to listen on when using HTTP transport (default: 8000)",
     )
     args = parser.parse_args()
+
+    _validate_startup_config()
 
     if args.transport == "http":
         # Apply host/port via settings before run() — FastMCP reads them at startup

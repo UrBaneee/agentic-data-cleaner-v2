@@ -14,7 +14,7 @@ from agent.planner import CleaningPlanner
 from agent.plan_review import cli_review_plan, format_plan_summary
 from agent.skill_registry import SkillRegistry
 from mcp_server.client import MCPClient
-from mcp_server.tools._utils import ingest_dataset
+from mcp_server.tools._utils import ingest_dataset, write_json
 
 load_dotenv()
 
@@ -122,10 +122,8 @@ def _write_manifest(
     }
 
     manifest_path = reports_dir / "manifest.json"
-    manifest_path.write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
+    # MAEDA reads this file (定案 #16: "MAEDA 不读半成品") -- atomic write.
+    write_json(manifest, manifest_path)
     return str(manifest_path)
 
 def _build_feedback(scorecard: Dict[str, Any]) -> Optional[str]:
@@ -305,7 +303,8 @@ def run_two_stage(
             artifacts_base_dir=cur_run_dir_2,
             include_profiling_step=include_stage2_profiling,
         )
-        if preset_plan is not None and round_num == 1:
+        used_preset = preset_plan is not None and round_num == 1
+        if used_preset:
             # Use the caller-supplied plan as-is (MAEDA get_cleaning_plan → clean_dataset flow)
             plan2 = preset_plan
         elif feedback and hasattr(planner, "build_plan"):
@@ -316,6 +315,19 @@ def run_two_stage(
                 plan2 = planner.build_plan(**build_kwargs)
         else:
             plan2 = planner.build_plan(**build_kwargs)
+
+        # 附录 D C3 / F2: LLMPlanner silently falls back to the rule planner
+        # on any exception (agent/llm_planner.py), and used to leave no trace
+        # of that in the MCP response at all. planner_mode_used/
+        # planner_fallback_reason are set on plan2 by LLMPlanner itself when
+        # it runs; a preset plan or the plain rule planner never claims to
+        # have run the LLM, so "requested mode" is the honest default.
+        if used_preset:
+            planner_mode_used = "preset"
+            planner_fallback_reason = None
+        else:
+            planner_mode_used = plan2.get("planner_mode_used", mode)
+            planner_fallback_reason = plan2.get("planner_fallback_reason")
 
         # --- Human-in-the-Loop plan review (first round only) ---
         if review_plan and not dry_run and round_num == 1:
@@ -453,6 +465,14 @@ def run_two_stage(
         "plan2_steps_count": len((plan2 or {}).get("steps", [])),
         "needs_review_count": len(needs_review_events),
         "total_rounds": total_rounds,
+
+        # 附录 D C3: the actual plan object + which planner really produced
+        # it, for the MCP layer to build a top-level execution_plan field
+        # from (#17's target state, parallel to executed_steps/changes_summary).
+        "plan2": plan2,
+        "planner_mode_requested": mode,
+        "planner_mode_used": planner_mode_used,
+        "planner_fallback_reason": planner_fallback_reason,
 
         "profiling_report_summary": {
             "row_count": profiling_report.get("row_count") if isinstance(profiling_report, dict) else None,
