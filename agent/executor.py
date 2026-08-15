@@ -1,0 +1,324 @@
+# agent/executor.py
+
+from __future__ import annotations
+import traceback
+import json
+from typing import Any, Dict
+
+from agent.contracts.plan import Plan, validate_plan
+from agent.state import RunState
+from mcp_server.client import MCPClient
+from agent.utils.debug import dprint
+from datetime import datetime, timezone
+
+class PlanExecutor:
+    """
+    Execute a Cleaning Plan step-by-step via MCP tools
+    and record everything into a Run Log.
+    """
+
+    def __init__(self, mcp_client: MCPClient, debug: bool = False):
+        self.mcp = mcp_client
+        self.debug = debug
+
+    def execute(
+        self,
+        plan: Plan,
+        initial_dataset_path: str,
+        run_dir: str,
+        initial_run_root: str | None = None,
+    ) -> Dict[str, Any]:
+        """
+        Main entry: plan -> run_log
+        """
+
+        # ===== ✅ Plan Contract validation (fail fast) =====
+        try:
+            validate_plan(plan)  # runtime check
+        except ValueError as e:
+            # Avoid printing an enormous plan unless needed
+            plan_dump = json.dumps(plan, indent=2, ensure_ascii=False)
+            raise RuntimeError(
+                "收到的 plan 不符合 Plan Contract:\n"
+                f"{e}\n\n"
+                "Plan 内容:\n"
+                f"{plan_dump}"
+            ) from e
+
+        if self.debug:
+            # Optional lightweight debug (not full dump)
+            step_tools = [s.get("mcp_tool") for s in plan.get("steps", [])]
+            print(
+                f"[Executor] Plan validated. steps={len(step_tools)} tools={step_tools}")
+
+        # ===== RunState init =====
+        run_state = RunState.initialize(
+            plan=plan,
+            initial_dataset_path=initial_dataset_path,
+            run_dir=run_dir,
+            initial_run_root=initial_run_root,
+        )
+
+        run_state.mark_started()
+
+        try:
+            for step in plan["steps"]:
+                self._execute_step(step, run_state)
+
+            run_state.mark_completed()
+
+        except Exception as e:
+            run_state.mark_failed(error=str(e))
+            raise
+
+        return run_state.to_run_log()
+
+    # =========================
+    # Step Execution
+    # =========================
+
+    def _execute_step(self, step: Dict[str, Any], run_state: RunState):
+        step_id = step["step_id"]
+        mcp_tool = step["mcp_tool"]
+        
+        dprint("[executor] step tool =", mcp_tool)
+
+        if not self._dependencies_satisfied(step, run_state):
+            run_state.skip_step(step_id, reason="Dependencies not satisfied")
+            return
+
+        # --- Confidence gate (risk-adaptive) ---
+        decision = step.get("decision", {}) or {}
+        confidence = decision.get("confidence")
+        risk_level = (decision.get("risk_level") or "medium").lower()
+
+        # Global base threshold (keeps your existing config behavior)
+        global_base = (run_state.plan or {}).get("global_constraints", {}).get(
+            "min_confidence_to_execute", 0.70
+        )
+
+        # Risk-adaptive offsets (tunable, deterministic)
+        # - low: easier to run
+        # - medium: baseline
+        # - high: stricter
+        risk_offsets = {"low": -0.10, "medium": 0.0, "high": +0.10}
+        threshold = float(global_base) + float(risk_offsets.get(risk_level, 0.0))
+
+        # Optional: allow per-tool override (useful when you learn certain tools are safer)
+        tool_overrides = (run_state.plan or {}).get("global_constraints", {}).get(
+            "min_confidence_by_tool", {}
+        ) or {}
+        mcp_tool = step.get("mcp_tool")
+        if mcp_tool in tool_overrides:
+            threshold = float(tool_overrides[mcp_tool])
+
+        # Clamp threshold to sane range
+        threshold = max(0.05, min(0.99, threshold))
+
+        if isinstance(confidence, (int, float)) and float(confidence) < threshold:
+            run_state.skip_step(
+                step_id,
+                reason=f"Confidence gate: {float(confidence):.3f} < {threshold:.3f} (risk={risk_level})"
+            )
+            run_state.events.append({
+                "type": "needs_review",
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "step_id": step_id,
+                "mcp_tool": mcp_tool,
+                "confidence": float(confidence),
+                "threshold": float(threshold),
+                "risk_level": risk_level,
+                "why": decision.get("why"),
+                "suggestion": "Step skipped due to low confidence. Consider manual confirmation, stronger evidence, or adjust thresholds.",
+            })
+            return
+        # --- end confidence gate ---
+
+        run_state.start_step(step_id)
+
+        try:
+            # ---- Resolve inputs ----
+            resolved_inputs = self._resolve_inputs(step, run_state)
+
+            # ---- Execute MCP tool ----
+            tool_params = dict(step.get("params", {}))
+            tool_params["run_dir"] = step.get("artifacts", {}).get(
+                "run_dir", run_state.run_dir)  # ✅ 关键：把 run_dir 传给 client
+
+            dprint("[executor] mcp_tool =", mcp_tool)
+
+            if mcp_tool == "generate_report":
+                from pathlib import Path
+
+                stage2_run_dir = Path(run_state.run_dir)
+                final_csv = run_state.current_dataset_path or ""
+
+                tool_params.update({
+                    "plan_id": (run_state.plan or {}).get("plan_id"),
+                    "output_dataset_path": final_csv,
+
+                    # stage1 profiling
+                    "profiling_report_path": (
+                        str(Path(run_state.initial_run_root) /
+                            "stage1" / "reports" / "step_01_profile.json")
+                        if hasattr(run_state, "initial_run_root") else None
+                    ),
+
+                    # stage2 reports
+                    "metrics_report_path": str(stage2_run_dir / "reports" / "metrics.json"),
+                    "validation_report_path": str(stage2_run_dir / "reports" / "validation_report.json"),
+                    "patterns_report_path": str(stage2_run_dir / "reports" / "patterns.json"),
+
+                    # diffs
+                    "diff_paths": [str(p) for p in (stage2_run_dir / "diffs").glob("*.diff.json")],
+                })
+
+            result = self.mcp.call_tool(
+                tool_name=mcp_tool,
+                inputs=resolved_inputs,
+                params=tool_params
+            )
+
+            # ✅ NEW: merge extract_patterns → profile.issues.patterns
+            if step["mcp_tool"] == "extract_patterns":
+                patterns = result.get("detected_patterns", [])
+
+                # run_state.profile 现在很可能是 {"profile": prof, "report_path": "..."}
+                prof_container = run_state.profile or {}
+                prof = prof_container.get("profile") if isinstance(
+                    prof_container, dict) else None
+                if isinstance(prof, dict):
+                    prof.setdefault("issues_detected", [])
+                    prof["issues_detected"].extend(patterns)
+
+            run_state.register_outputs(
+                step_id=step["step_id"], outputs=result, promote_to_index=True)
+
+            if step["mcp_tool"] in {"profile_dataset", "profiling"}:
+                run_state.profile = result
+                if isinstance(result, dict):
+                    run_state.outputs_index.update(result)   # ✅ merge，不要覆盖
+                dprint("[executor] run_state.profile set:",
+                       bool(run_state.profile))
+
+            # ---- Handle outputs ----
+            self._handle_outputs(step, result, run_state)
+
+            run_state.complete_step(step_id, result)
+
+        except Exception as e:
+            self._handle_step_error(step, e, run_state)
+
+    # =========================
+    # Input / Output Handling
+    # =========================
+
+    def _resolve_inputs(self, step: Dict[str, Any], run_state: RunState) -> Dict[str, Any]:
+        """
+        Resolve dataset_ref and prior outputs into concrete inputs
+        """
+        inputs = {}
+
+        dataset_ref = step["inputs"]["dataset_ref"]  # executor 不直接懂 v0_raw
+        inputs["dataset_path"] = run_state.resolve_dataset_path(
+            dataset_ref)  # 它把 v0_raw 交给 run_state，run_state 负责把它变成真实文件路径
+
+        inputs["run_dir"] = run_state.run_dir
+        inputs["step_id"] = step["step_id"]
+
+        # add any required prior outputs
+        for req in step["inputs"].get("requires", []):
+            inputs[req] = run_state.get_output(req)
+
+        return inputs
+
+    def _handle_outputs(
+        self,
+        step: Dict[str, Any],
+        result: Dict[str, Any],
+        run_state: RunState
+    ):
+        """
+        Register datasets, diffs, metrics, etc.
+        """
+        effects = step["effects"]
+
+        if effects["produces_new_dataset_version"]:
+            run_state.register_new_dataset(
+                step_id=step["step_id"],
+                dataset_path=result.get("output_dataset_path")
+            )
+
+        if effects["produces_diff"]:
+            run_state.register_diff(
+                step_id=step["step_id"],
+                diff_path=result.get("diff_path")
+            )
+
+        run_state.register_outputs(step["step_id"], result)
+
+        # 尝试从 tool result 里拿一个轻量 summary（工具没有就算了）
+        run_state.register_change_summary(
+            step_id=step["step_id"],
+            summary=result.get("change_summary") if isinstance(
+                result, dict) else None
+        )
+
+    # =========================
+    # Error Handling & Rollback
+    # =========================
+
+    def _handle_step_error(
+        self,
+        step: Dict[str, Any],
+        error: Exception,
+        run_state: RunState
+    ):
+        step_id = step["step_id"]
+
+        run_state.fail_step(
+            step_id=step_id,
+            error_type=type(error).__name__,
+            message=str(error),
+            stacktrace=traceback.format_exc()
+        )
+
+        on_fail = step["guards"].get("on_guard_fail", "halt")
+
+        if on_fail == "rollback_and_halt":
+            self._rollback(run_state)
+            raise RuntimeError(f"Step {step_id} failed; rollback executed.")
+
+        if on_fail == "continue_with_warning":
+            return
+
+        raise error
+
+    def _rollback(self, run_state: RunState):
+        """
+        Roll back to last stable dataset
+        """
+        run_state.rollback_to_last_safe_version()
+
+    # =========================
+    # Utilities
+    # =========================
+
+    def _dependencies_satisfied(self, step: Dict[str, Any], run_state: RunState) -> bool:
+        for dep in step.get("depends_on", []):
+            if not run_state.step_succeeded(dep):
+                # If the dependency was non-blocking (continue_with_warning) and it
+                # failed or was skipped, don't block the current step — it just means
+                # the optional analysis didn't produce results, but cleaning can proceed.
+                dep_step_def = next(
+                    (s for s in (run_state.plan or {}).get("steps", [])
+                     if s.get("step_id") == dep),
+                    {}
+                )
+                dep_on_fail = dep_step_def.get("guards", {}).get("on_guard_fail", "halt")
+                dep_status = run_state.steps.get(dep, {}).get("status")
+                if dep_on_fail == "continue_with_warning" and dep_status in ("failed", "skipped"):
+                    # Non-blocking dep failed/skipped → allow this step to proceed
+                    continue
+                return False
+        return True

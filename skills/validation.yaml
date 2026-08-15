@@ -1,0 +1,32 @@
+# validation.yaml
+# TODO: Define skill configuration
+skill_name: Validation
+description: |
+  Validate the cleaned dataset against predefined quality rules and thresholds.
+
+when_to_use:
+  - After major cleaning steps
+  - Before finalizing output
+
+inputs:
+  - dataset_path
+  - validation_rules
+
+outputs:
+  - validation_report
+
+decision_signals:
+  - excessive_row_loss
+  - null_ratio_increase
+  - schema_mismatch
+
+default_rules:
+  max_row_loss_ratio: 0.2
+  max_null_ratio: 0.3
+
+risks:
+  - Overly strict rules may block valid cleaning outcomes
+
+reversibility: not_applicable
+
+mcp_tool: validate_data

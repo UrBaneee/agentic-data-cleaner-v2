@@ -1,0 +1,27 @@
+skill_name: Cleaning Report Generation
+description: |
+  Generate a human-readable and machine-readable report summarizing the entire
+  cleaning process and decisions made.
+
+when_to_use:
+  - At the end of the pipeline
+  - When sharing results with stakeholders
+
+inputs:
+  - run_log
+  - metrics_report
+  - detected_patterns
+
+outputs:
+  - report_markdown
+  - report_json
+
+decision_signals:
+  - none
+
+risks:
+  - Oververbose reports may reduce clarity
+
+reversibility: not_applicable
+
+mcp_tool: generate_report

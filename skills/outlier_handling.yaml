@@ -1,0 +1,57 @@
+# outlier_handling.yaml
+# TODO: Define skill configuration
+skill_name: Outlier Handling
+description: |
+  Detect and handle outliers based on statistical methods and cleaning intent.
+
+when_to_use:
+  - Numeric columns show extreme values
+  - Modeling or reporting requires bounded values
+
+inputs:
+  - dataset_path
+  - profiling_report
+  - cleaning_intent
+
+outputs:
+  - dataset_with_outlier_handling
+  - outlier_summary
+
+decision_signals:
+  - extreme_value_distribution
+  - skewed_numeric_columns
+
+strategies:
+  analytics: flag
+  reporting: cap
+  modeling: remove_or_cap
+
+params_schema:
+  columns:
+    type: list[str]
+    description: |
+      Explicit list of columns to clip. Default: all numeric columns.
+  skip_columns:
+    type: list[str]
+    description: |
+      Columns to exclude from outlier clipping.
+      Use for columns where extreme values are legitimate business data,
+      e.g. sales amounts (sls_rtl, sls_unt), gross margin (gm_product),
+      revenue, units, counts — clipping these destroys real signal.
+    example: ["sls_rtl", "sls_unt", "gm_product", "revenue"]
+  lower_q:
+    type: float
+    default: 0.01
+    description: Lower quantile bound for clipping.
+  upper_q:
+    type: float
+    default: 0.99
+    description: Upper quantile bound for clipping.
+
+risks:
+  - Removing outliers may hide real-world edge cases
+  - Clipping sales/financial columns destroys real business variation
+
+reversibility: reversible_with_diff
+
+mcp_tool: handle_outliers

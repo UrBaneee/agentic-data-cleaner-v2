@@ -1,0 +1,395 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://example.com/schemas/cleaning_plan.schema.json",
+    "title": "CleaningPlan",
+    "type": "object",
+    "required": [
+        "plan_id",
+        "created_at",
+        "intent",
+        "inputs",
+        "steps",
+        "artifacts"
+    ],
+    "properties": {
+        "plan_id": {
+            "type": "string",
+            "description": "Unique plan identifier, e.g. UUID."
+        },
+        "created_at": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "intent": {
+            "type": "string",
+            "enum": [
+                "analytics",
+                "reporting",
+                "modeling"
+            ]
+        },
+        "inputs": {
+            "type": "object",
+            "required": [
+                "dataset_path"
+            ],
+            "properties": {
+                "dataset_path": {
+                    "type": "string"
+                },
+                "dataset_format": {
+                    "type": "string",
+                    "enum": [
+                        "csv",
+                        "xlsx",
+                        "parquet"
+                    ],
+                    "default": "csv"
+                },
+                "sheet_name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "sample_size": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "minimum": 1
+                }
+            },
+            "additionalProperties": false
+        },
+        "global_constraints": {
+            "type": "object",
+            "description": "Global safety constraints for the whole run.",
+            "properties": {
+                "max_row_loss_ratio": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "default": 0.2
+                },
+                "max_column_drop_count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "default": 0
+                },
+                "require_diff_each_step": {
+                    "type": "boolean",
+                    "default": true
+                },
+                "require_rollback_artifacts": {
+                    "type": "boolean",
+                    "default": true
+                }
+            },
+            "additionalProperties": false
+        },
+        "artifacts": {
+            "type": "object",
+            "required": [
+                "run_dir",
+                "data_versions_dir",
+                "diffs_dir",
+                "logs_dir"
+            ],
+            "properties": {
+                "run_dir": {
+                    "type": "string"
+                },
+                "data_versions_dir": {
+                    "type": "string"
+                },
+                "diffs_dir": {
+                    "type": "string"
+                },
+                "logs_dir": {
+                    "type": "string"
+                },
+                "reports_dir": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
+        "steps": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+                "$ref": "#/$defs/Step"
+            }
+        },
+        "fallback_policy": {
+            "type": "object",
+            "description": "What to do if a step fails.",
+            "properties": {
+                "on_tool_error": {
+                    "type": "string",
+                    "enum": [
+                        "halt",
+                        "skip_step",
+                        "retry_with_safe_params"
+                    ],
+                    "default": "halt"
+                },
+                "max_retries": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "default": 1
+                }
+            },
+            "additionalProperties": false
+        },
+        "plan_notes": {
+            "type": [
+                "string",
+                "null"
+            ]
+        }
+    },
+    "additionalProperties": false,
+    "$defs": {
+        "Step": {
+            "type": "object",
+            "required": [
+                "step_id",
+                "skill_name",
+                "mcp_tool",
+                "inputs",
+                "params",
+                "expected_outputs",
+                "depends_on",
+                "effects",
+                "decision",
+                "guards"
+            ],
+            "properties": {
+                "step_id": {
+                    "type": "string",
+                    "description": "Unique step identifier, e.g. 'step_01_profiling'."
+                },
+                "skill_name": {
+                    "type": "string",
+                    "description": "Must match a skill YAML name, e.g. 'Data Profiling'."
+                },
+                "mcp_tool": {
+                    "type": "string",
+                    "description": "The MCP tool to execute for this step."
+                },
+                "depends_on": {
+                    "type": "array",
+                    "description": "List of step_ids that must succeed before this step runs.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "default": []
+                },
+                "inputs": {
+                    "type": "object",
+                    "description": "Where this step reads data from (dataset version, prior outputs, etc).",
+                    "properties": {
+                        "dataset_ref": {
+                            "type": "string",
+                            "description": "Reference to a dataset version, e.g. 'v0_raw'."
+                        },
+                        "requires": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            },
+                            "description": "Names of prior step outputs needed, e.g. 'profiling_report'.",
+                            "default": []
+                        }
+                    },
+                    "required": [
+                        "dataset_ref"
+                    ],
+                    "additionalProperties": false
+                },
+                "params": {
+                    "type": "object",
+                    "description": "Tool parameters passed into MCP tool. Must conform to tool input schema.",
+                    "additionalProperties": true
+                },
+                "expected_outputs": {
+                    "type": "array",
+                    "description": "Structured outputs the step should produce (names only).",
+                    "items": {
+                        "type": "string"
+                    },
+                    "minItems": 1
+                },
+                "effects": {
+                    "type": "object",
+                    "description": "What this step is expected to change.",
+                    "properties": {
+                        "mutates_dataset": {
+                            "type": "boolean"
+                        },
+                        "produces_new_dataset_version": {
+                            "type": "boolean"
+                        },
+                        "new_dataset_ref": {
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        },
+                        "produces_diff": {
+                            "type": "boolean"
+                        },
+                        "reversible": {
+                            "type": "string",
+                            "enum": [
+                                "fully_reversible",
+                                "reversible_with_diff",
+                                "not_applicable"
+                            ]
+                        }
+                    },
+                    "required": [
+                        "mutates_dataset",
+                        "produces_new_dataset_version",
+                        "produces_diff",
+                        "reversible"
+                    ],
+                    "additionalProperties": false
+                },
+                "decision": {
+                    "type": "object",
+                    "description": "Agent rationale: what/why/risk; used for explainability & audit.",
+                    "required": [
+                        "why",
+                        "signals",
+                        "risk_level",
+                        "assumptions"
+                    ],
+                    "properties": {
+                        "why": {
+                            "type": "string"
+                        },
+                        "signals": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            },
+                            "description": "Decision signals that triggered this step."
+                        },
+                        "risk_level": {
+                            "type": "string",
+                            "enum": [
+                                "low",
+                                "medium",
+                                "high"
+                            ]
+                        },
+                        "assumptions": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            },
+                            "default": []
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "guards": {
+                    "type": "object",
+                    "description": "Validation gates before/after the step.",
+                    "properties": {
+                        "preconditions": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/$defs/Guard"
+                            },
+                            "default": []
+                        },
+                        "postconditions": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/$defs/Guard"
+                            },
+                            "default": []
+                        },
+                        "on_guard_fail": {
+                            "type": "string",
+                            "enum": [
+                                "halt",
+                                "rollback_and_halt",
+                                "retry_with_safe_params",
+                                "continue_with_warning"
+                            ],
+                            "default": "halt"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "human_override": {
+                    "type": "object",
+                    "description": "Optional: record any manual changes to the plan/params.",
+                    "properties": {
+                        "overridden": {
+                            "type": "boolean",
+                            "default": false
+                        },
+                        "override_reason": {
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        },
+                        "original_params": {
+                            "type": [
+                                "object",
+                                "null"
+                            ]
+                        }
+                    },
+                    "additionalProperties": false
+                }
+            },
+            "additionalProperties": false
+        },
+        "Guard": {
+            "type": "object",
+            "required": [
+                "type",
+                "target",
+                "op",
+                "value"
+            ],
+            "properties": {
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "schema",
+                        "row_change",
+                        "null_ratio",
+                        "custom"
+                    ]
+                },
+                "target": {
+                    "type": "string",
+                    "description": "Column name or metric name."
+                },
+                "op": {
+                    "type": "string",
+                    "enum": [
+                        "<",
+                        "<=",
+                        "==",
+                        ">=",
+                        ">",
+                        "in",
+                        "not_in"
+                    ]
+                },
+                "value": {}
+            },
+            "additionalProperties": false
+        }
+    }
+}

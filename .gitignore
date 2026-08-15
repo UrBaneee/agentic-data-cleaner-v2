@@ -1,0 +1,83 @@
+# =========================
+# Python bytecode / cache
+# =========================
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# =========================
+# Virtual envs
+# =========================
+.venv/
+venv/
+env/
+ENV/
+
+# =========================
+# Packaging / build outputs
+# =========================
+build/
+dist/
+*.egg-info/
+.eggs/
+pip-wheel-metadata/
+
+# =========================
+# Test / coverage / typecheck
+# =========================
+.coverage
+coverage.xml
+htmlcov/
+.mypy_cache/
+.pytype/
+.ruff_cache/
+
+# =========================
+# Jupyter
+# =========================
+.ipynb_checkpoints/
+
+# =========================
+# OS / Editor
+# =========================
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# =========================
+# Logs
+# =========================
+*.log
+
+# =========================
+# Project-specific: artifacts & runs
+# (Your agent outputs live here; generally don't commit)
+# =========================
+artifacts/
+# If you DO want to keep folder structure but not contents, use:
+# artifacts/**/*
+# !artifacts/.gitkeep
+
+# =========================
+# Data
+# =========================
+# If your data is local/private, ignore it:
+data/
+# If you want to commit ONLY small demo data, keep demo_data/ tracked
+# and put real data under data/ instead.
+
+# =========================
+# Secrets / local configs
+# =========================
+.env
+.env.*
+*.key
+*.pem
+
+# =========================
+# Mac/Linux temp
+# =========================
+*.swp
+*.swo

@@ -1,0 +1,64 @@
+# string_cleaning.yaml
+skill_name: String Cleaning
+description: |
+  Normalize text values in string columns by trimming whitespace, collapsing
+  internal spaces, removing non-printable characters, and converting pseudo-null
+  strings (e.g. "N/A", "null", "-") to real missing values.
+
+when_to_use:
+  - String columns contain leading/trailing whitespace
+  - Values have inconsistent internal spacing or invisible characters
+  - Pseudo-null strings (N/A, null, none, missing, etc.) need to be converted to NaN
+  - Case normalization is required before joins or grouping
+
+inputs:
+  - dataset_path
+  - profiling_report
+  - cleaning_intent
+
+outputs:
+  - cleaned_dataset_path
+  - change_summary
+
+decision_signals:
+  - object_columns_with_whitespace
+  - pseudo_null_strings_detected
+  - inconsistent_case
+
+params_schema:
+  columns:
+    type: list[str]
+    description: |
+      Explicit list of columns to clean. Default: all object-dtype columns.
+    example: ["name", "status", "city"]
+  operations:
+    type: list[str]
+    default: ["trim", "collapse_whitespace", "strip_nonprintable", "normalize_empty"]
+    description: |
+      Operations to apply (all enabled by default):
+        "trim"               — strip leading/trailing whitespace
+        "collapse_whitespace" — replace multiple internal spaces/tabs with a single space
+        "strip_nonprintable" — remove zero-width spaces and ASCII control characters
+        "normalize_empty"    — convert pseudo-null strings to real NaN
+    example: ["trim", "normalize_empty"]
+  case:
+    type: str
+    description: |
+      Optionally normalize string case. Not applied by default.
+      "lower"  — convert to lowercase
+      "upper"  — convert to uppercase
+      "title"  — convert to title case
+    example: "lower"
+
+effects:
+  produces_new_dataset_version: true
+  produces_diff: true
+
+risks:
+  - Normalizing case may break values used as identifiers or codes
+  - normalize_empty converts domain-specific strings (e.g. "-") to NaN; review pseudo-null list
+
+reversibility: reversible_with_diff
+
+mcp_tool: clean_strings
+type: Transform

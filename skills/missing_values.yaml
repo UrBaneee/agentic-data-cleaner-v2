@@ -1,0 +1,68 @@
+# missing_values.yaml
+# TODO: Define skill configuration
+skill_name: Missing Value Handling
+description: |
+  Decide how to handle missing values based on column types and user intent.
+
+when_to_use:
+  - Columns have missing values exceeding tolerance
+  - Profiling reports missing value patterns
+
+inputs:
+  - dataset_path
+  - profiling_report
+  - cleaning_intent
+
+outputs:
+  - cleaned_dataset_path
+  - missing_value_summary
+
+decision_signals:
+  - high_null_ratio
+  - critical_field_missing
+  - optional_field_missing
+
+strategies:
+  analytics:
+    numeric: median
+    categorical: mode
+    datetime: keep_or_flag
+  reporting:
+    numeric: mean
+    categorical: most_frequent
+    datetime: drop_row
+  modeling:
+    numeric: median
+    categorical: encode_missing
+    datetime: drop_row
+
+params_schema:
+  strategy:
+    type: object
+    description: |
+      Fill strategy per data type.
+      numeric: "median" (default) | "mean" | "zero"
+      categorical: "mode" (default) | "empty" | "encode_missing"
+    example: {"numeric": "median", "categorical": "mode"}
+  skip_columns:
+    type: list[str]
+    description: |
+      Column names to leave untouched (nulls preserved).
+      Use for columns where imputation would be semantically wrong,
+      e.g. optional attributes like sleeve_length, or derived/formula columns.
+    example: ["sleeve_length", "fit", "length"]
+  null_threshold:
+    type: float (0-1)
+    default: 1.0
+    description: |
+      Columns with null_ratio above this value are auto-skipped.
+      Acts as a safety net: even if skip_columns misses a mostly-null column,
+      it will not be filled. Set to 0.5 to skip columns that are >50% null.
+
+risks:
+  - Over-imputation may distort distributions
+  - Row deletion may cause information loss
+
+reversibility: reversible_with_diff
+
+mcp_tool: handle_missing

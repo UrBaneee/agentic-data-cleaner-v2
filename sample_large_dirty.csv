@@ -1,0 +1,1051 @@
+employee_id,name,department,status,salary,age,join_date,score,email
+353,Employee 353,ENGINEERING,active,58517.0,53,2020-06-19,,emp353@company.com
+690,Employee 690,SALES,Active,41181.0,43,29/10/2022,67.2,emp690@company.com
+486,Employee 486,hr,Inactive,92683.0,35,,62.2,emp486@company.com
+389,Employee 389,Sales,inactive,47460.0,26,2020-09-19,53.8,emp389@company.com
+32,Employee 32,engineering,inactive,113337.0,50,"March 21, 2018",52.4,emp32@company.com
+443,Employee 443,,inactive,77512.0,56,02-04-2021,92.6,emp443@company.com
+199,,Marketing,ACTIVE,59056.0,34,05-22-2019,82.1,emp199@company.com
+426,Employee 426,Engineering,inactive,,51,23/12/2020,90.8,emp426@company.com
+108,Employee 108,,active,,32,"October 01, 2018",71.9,emp108@company.com
+715,Employee 715,marketing,Inactive,,63,01-01-2023,80.6,emp715@company.com
+553,Employee 553,Engineering,inactive,92197.0,29,2021-11-13,64.3,emp553@company.com
+676,Employee 676,Sales,ACTIVE,71708.0,,"September 24, 2022",76.1,emp676@company.com
+159,Employee 159,Engineering,active,104494.0,37,02-09-2019,99.0,emp159@company.com
+476,Employee 476,hr,ACTIVE,55717.0,,"April 30, 2021",65.7,emp476@company.com
+424,Employee 424,,ACTIVE,110214.0,60,"December 18, 2020",82.2,emp424@company.com
+5,Employee 5,,ACTIVE,101961.0,53,2018-01-11,53.9,emp5@company.com
+618,Employee 618,Finance,ACTIVE,40298.0,22,28/04/2022,50.7,emp618@company.com
+484,Employee 484,Finance,ACTIVE,73938.0,57,"May 20, 2021",61.9,emp484@company.com
+885,Employee 885,Marketing,inactive,41911.0,31,2024-03-11,75.0,emp885@company.com
+651,Employee 651,ENGINEERING,ACTIVE,59340.0,40,07-22-2022,80.2,emp651@company.com
+245,Employee 245,hr,ACTIVE,,22,,56.2,emp245@company.com
+848,Employee 848,engineering,Inactive,97777.0,41,"December 08, 2023",89.7,emp848@company.com
+983,Employee 983,Sales,Active,118341.0,40,11-17-2024,68.4,emp983@company.com
+829,Employee 829,SALES,ACTIVE,53386.0,26,2023-10-20,94.6,emp829@company.com
+571,Employee 571,engineering,inactive,,47,12-29-2021,80.0,emp571@company.com
+60,Employee 60,SALES,ACTIVE,85499.0,31,"May 31, 2018",66.9,emp60@company.com
+291,Employee 291,Engineering,  inactive  ,41159.0,23,01-12-2020,,emp291@company.com
+71,,Marketing,ACTIVE,90341.0,32,06-29-2018,87.4,emp71@company.com
+345,Employee 345,HR,inactive,9999999.0,48,2020-05-30,56.8,emp345@company.com
+185,Employee 185,hr,Inactive,71525.0,43,,58.4,emp185@company.com
+142,Employee 142,SALES,active,50093.0,61,27/12/2018,77.9,emp142@company.com
+391,Employee 391,Engineering,ACTIVE,63747.0,25,09-24-2020,69.8,emp391@company.com
+492,Employee 492,SALES,inactive,68162.0,61,"June 10, 2021",54.7,emp492@company.com
+827,Employee 827,Sales,inactive,49240.0,53,10-15-2023,88.4,emp827@company.com
+102,  Employee 102  ,HR,ACTIVE,80876.0,43,16/09/2018,69.0,emp102@company.com
+750,Employee 750,SALES,Inactive,66943.0,45,01/04/2023,77.0,emp750@company.com
+552,,,active,87569.0,51,"November 10, 2021",63.9,emp552@company.com
+307,  Employee 307  ,ENGINEERING,ACTIVE,81481.0,59,02-22-2020,83.3,emp307@company.com
+987,Employee 987,Finance,Inactive,92080.0,36,11-27-2024,53.4,emp987@company.com
+322,Employee 322,Marketing,inactive,90910.0,60,01/04/2020,60.0,emp322@company.com
+800,Employee 800,Marketing,Inactive,111559.0,36,"August 07, 2023",65.3,emp800@company.com
+731,Employee 731,SALES,Inactive,87335.0,63,02-11-2023,59.2,emp731@company.com
+678,  Employee 678  ,ENGINEERING,Active,70026.0,38,29/09/2022,69.9,emp678@company.com
+654,  Employee 654  ,engineering,Active,59053.0,39,29/07/2022,67.2,emp654@company.com
+77,Employee 77,Engineering,Active,76199.0,22,2018-07-14,,emp77@company.com
+193,,Marketing,ACTIVE,104516.0,35,2019-05-07,94.6,emp193@company.com
+87,Employee 87,Sales,active,87590.0,42,08-09-2018,71.6,emp87@company.com
+459,Employee 459,Marketing,inactive,76463.0,40,03-17-2021,94.2,emp459@company.com
+9,Employee 9,engineering,  ACTIVE  ,85134.0,37,2018-01-21,67.3,emp9@company.com
+919,Employee 919,SALES,active,69184.0,,06-06-2024,66.7,emp919@company.com
+4,Employee 4,ENGINEERING,inactive,106221.0,50,"January 08, 2018",64.0,emp4@company.com
+310,Employee 310,ENGINEERING,inactive,,32,01/03/2020,89.9,emp310@company.com
+744,Employee 744,,Inactive,117210.0,,"March 17, 2023",69.1,emp744@company.com
+874,Employee 874,marketing,Active,117468.0,,12/02/2024,72.0,emp874@company.com
+399,,Sales,ACTIVE,90581.0,24,10-15-2020,80.4,emp399@company.com
+617,Employee 617,Sales,active,65816.0,37,2022-04-26,81.6,emp617@company.com
+50,Employee 50,SALES,ACTIVE,73442.0,64,06/05/2018,,emp50@company.com
+200,Employee 200,hr,active,78682.0,30,"May 25, 2019",90.4,emp200@company.com
+599,,Marketing,active,55805.0,52,03-11-2022,95.7,emp599@company.com
+970,Employee 970,SALES,active,9999999.0,46,15/10/2024,89.0,emp970@company.com
+883,Employee 883,engineering,ACTIVE,40200.0,28,03-06-2024,,emp883@company.com
+429,Employee 429,ENGINEERING,active,86668.0,31,2020-12-31,91.8,emp429@company.com
+498,Employee 498,Engineering,inactive,46015.0,33,,,emp498@company.com
+604,Employee 604,Sales,Inactive,67812.0,46,"March 23, 2022",71.8,emp604@company.com
+11,Employee 11,SALES,active,116192.0,63,01-26-2018,65.6,emp11@company.com
+889,Employee 889,ENGINEERING,inactive,107248.0,36,2024-03-22,93.1,emp889@company.com
+671,Employee 671,SALES,active,100170.0,23,09-11-2022,91.0,emp671@company.com
+938,Employee 938,Sales,NA,69176.0,28,25/07/2024,99.6,emp938@company.com
+929,Employee 929,Engineering,Active,46242.0,61,2024-07-02,76.4,emp929@company.com
+558,,,Active,,48,26/11/2021,73.1,emp558@company.com
+637,Employee 637,Finance,Active,90131.0,42,2022-06-16,,emp637@company.com
+834,Employee 834,HR,active,109025.0,31,02/11/2023,59.6,emp834@company.com
+372,Employee 372,engineering,Active,40153.0,31,,89.0,emp372@company.com
+835,Employee 835,engineering,active,42846.0,62,11-04-2023,72.0,emp835@company.com
+583,Employee 583,Finance,ACTIVE,46411.0,30,01-29-2022,66.1,emp583@company.com
+334,Employee 334,ENGINEERING,active,,55,02/05/2020,98.3,emp334@company.com
+946,Employee 946,None,ACTIVE,55001.0,37,14/08/2024,88.1,emp946@company.com
+211,Employee 211,marketing,Active,85601.0,64,06-22-2019,72.9,emp211@company.com
+10,Employee 10,hr,Active,88143.0,22,,,emp10@company.com
+458,Employee 458,SALES,ACTIVE,65902.0,29,15/03/2021,71.0,emp458@company.com
+89,Employee 89,HR,active,84837.0,24,2018-08-14,94.5,emp89@company.com
+880,Employee 880,SALES,Inactive,58292.0,32,"February 27, 2024",99.0,emp880@company.com
+351,Employee 351,ENGINEERING,ACTIVE,,31,06-14-2020,59.2,emp351@company.com
+219,Employee 219,  hr  ,ACTIVE,52918.0,33,07-12-2019,59.6,emp219@company.com
+414,Employee 414,Finance,inactive,102858.0,22,22/11/2020,72.4,emp414@company.com
+278,Employee 278,Finance,active,109800.0,,10/12/2019,59.8,emp278@company.com
+960,Employee 960,ENGINEERING,null,,35,"September 19, 2024",76.5,emp960@company.com
+926,Employee 926,engineering,inactive,119175.0,26,24/06/2024,67.6,emp926@company.com
+214,Employee 214,marketing,Active,44900.0,49,29/06/2019,58.2,emp214@company.com
+97,Employee 97,Engineering,Inactive,115385.0,42,2018-09-03,82.8,emp97@company.com
+79,Employee 79,Sales,Active,50875.0,thirty-eight,07-19-2018,59.3,emp79@company.com
+704,Employee 704,engineering,Inactive,42219.0,29,"December 04, 2022",72.0,emp704@company.com
+137,Employee 137,Engineering,Active,75550.0,59,2018-12-14,79.2,emp137@company.com
+209,Employee 209,Finance,Inactive,67556.0,23,2019-06-17,51.7,emp209@company.com
+523,Employee 523,SALES,inactive,97446.0,41,08-28-2021,96.3,emp523@company.com
+838,Employee 838,missing,ACTIVE,91963.0,26,12/11/2023,99.4,emp838@company.com
+733,Employee 733,engineering,ACTIVE,72928.0,41,2023-02-16,70.4,emp733@company.com
+569,,,Active,97320.0,,2021-12-24,,emp569@company.com
+261,Employee 261,hr,Active,81395.0,,2019-10-28,99.2,emp261@company.com
+468,Employee 468,HR,ACTIVE,85051.0,unknown,"April 09, 2021",71.9,emp468@company.com
+40,Employee 40,marketing,Active,93357.0,63,,65.4,emp40@company.com
+31,Employee 31,hr,ACTIVE,50511.0,48,03-18-2018,75.6,emp31@company.com
+698,Employee 698,Marketing,ACTIVE,84732.0,63,19/11/2022,61.8,emp698@company.com
+452,Employee 452,SALES,Inactive,,60,"February 27, 2021",92.9,emp452@company.com
+55,Employee 55,hr,active,112176.0,43,,74.2,emp55@company.com
+24,Employee 24,Engineering,ACTIVE,43324.0,49,"February 28, 2018",99.2,emp24@company.com
+8,Employee 8,Engineering,active,74873.0,24,"January 18, 2018",68.3,emp8@company.com
+114,Employee 114,marketing,inactive,61239.0,64,17/10/2018,85.8,emp114@company.com
+110,Employee 110,Marketing,Inactive,74665.0,,06/10/2018,85.5,emp110@company.com
+507,Employee 507,Marketing,inactive,116957.0,22,07-18-2021,56.9,emp507@company.com
+967,Employee 967,,Inactive,,42,10-07-2024,57.1,emp967@company.com
+950,Employee 950,Engineering,Inactive,92751.0,52,25/08/2024,,emp950@company.com
+4,Employee 4,ENGINEERING,inactive,106221.0,50,"January 08, 2018",64.0,emp4@company.com
+276,,SALES,ACTIVE,47785.0,39,"December 05, 2019",65.4,emp276@company.com
+657,Employee 657,ENGINEERING,Active,59732.0,61,,91.2,emp657@company.com
+785,Employee 785,,Active,94338.0,53,2023-06-29,86.5,emp785@company.com
+855,Employee 855,Marketing,inactive,104224.0,51,12-26-2023,92.8,emp855@company.com
+760,Employee 760,marketing,active,43027.0,,"April 26, 2023",,emp760@company.com
+797,Employee 797,hr,Active,116847.0,59,2023-07-30,82.5,emp797@company.com
+9,Employee 9,engineering,  ACTIVE  ,85134.0,37,2018-01-21,67.3,emp9@company.com
+395,Employee 395,Sales,active,104195.0,39,10-05-2020,71.0,emp395@company.com
+487,Employee 487,SALES,ACTIVE,102984.0,43,05-28-2021,96.2,emp487@company.com
+615,Employee 615,ENGINEERING,active,87222.0,22,04-20-2022,67.1,emp615@company.com
+878,Employee 878,ENGINEERING,Inactive,100787.0,50,22/02/2024,60.7,emp878@company.com
+175,Employee 175,Finance,inactive,74472.0,33,03-22-2019,84.1,emp175@company.com
+918,Employee 918,engineering,inactive,51377.0,29,04/06/2024,92.6,emp918@company.com
+59,Employee 59,Finance,Inactive,40718.0,61,,82.5,emp59@company.com
+266,Employee 266,hr,Active,119077.0,58,10/11/2019,76.6,emp266@company.com
+64,Employee 64,Marketing,Inactive,89049.0,31,,,emp64@company.com
+790,Employee 790,hr,ACTIVE,101708.0,33,12/07/2023,83.3,emp790@company.com
+262,  Employee 262  ,Sales,active,67641.0,44,30/10/2019,80.4,emp262@company.com
+101,Employee 101,marketing,inactive,81290.0,43,2018-09-13,51.6,emp101@company.com
+7,Employee 7,Engineering,Active,66045.0,34,01-16-2018,94.8,emp7@company.com
+300,Employee 300,hr,-,102705.0,63,"February 05, 2020",68.0,emp300@company.com
+616,Employee 616,hr,active,64827.0,47,,75.8,emp616@company.com
+179,Employee 179,,Inactive,63415.0,44,,78.8,emp179@company.com
+934,Employee 934,engineering,Active,90911.0,22,15/07/2024,98.1,emp934@company.com
+779,Employee 779,engineering,inactive,101171.0,thirty,06-14-2023,50.9,emp779@company.com
+140,Employee 140,,Active,76568.0,38,"December 22, 2018",85.2,emp140@company.com
+804,Employee 804,Finance,ACTIVE,62299.0,26,"August 17, 2023",72.5,emp804@company.com
+169,,Engineering,inactive,97280.0,,2019-03-06,84.4,emp169@company.com
+67,Employee 67,Sales,ACTIVE,81728.0,44,06-18-2018,58.1,emp67@company.com
+257,Employee 257,engineering,inactive,83314.0,33,2019-10-17,57.1,emp257@company.com
+68,Employee 68,HR,active,80336.0,36,"June 21, 2018",81.8,emp68@company.com
+8,Employee 8,Engineering,active,74873.0,24,"January 18, 2018",68.3,emp8@company.com
+13,Employee 13,,active,98400.0,30,2018-01-31,75.3,emp13@company.com
+532,Employee 532,marketing,inactive,-99999.0,62,"September 20, 2021",62.5,emp532@company.com
+320,Employee 320,Engineering,ACTIVE,46577.0,55,"March 27, 2020",52.1,emp320@company.com
+985,Employee 985,ENGINEERING,Active,40965.0,58,2024-11-22,57.4,emp985@company.com
+867,,,inactive,,64,01-25-2024,78.9,emp867@company.com
+577,Employee 577,Sales,Inactive,52697.0,,2022-01-13,96.8,emp577@company.com
+335,Employee 335,Sales,Active,115370.0,,05-04-2020,57.7,emp335@company.com
+287,,Finance,inactive,118935.0,45,01-02-2020,64.8,emp287@company.com
+912,Employee 912,Sales,  Inactive  ,73908.0,37,"May 19, 2024",83.4,emp912@company.com
+324,Employee 324,marketing,Active,,35,"April 06, 2020",,emp324@company.com
+891,Employee 891,Engineering,  inactive  ,74067.0,25,03-27-2024,59.1,emp891@company.com
+537,Employee 537,Finance,active,66908.0,63,2021-10-03,97.7,emp537@company.com
+693,Employee 693,-,Active,113492.0,59,2022-11-06,62.8,emp693@company.com
+650,Employee 650,SALES,Inactive,49993.0,43,19/07/2022,57.6,emp650@company.com
+529,Employee 529,marketing,ACTIVE,40778.0,31,2021-09-12,76.7,emp529@company.com
+514,Employee 514,hr,ACTIVE,114525.0,45,05/08/2021,83.3,emp514@company.com
+586,Employee 586,,Active,59206.0,33,05/02/2022,,emp586@company.com
+3,Employee 3,,Active,81299.0,43,01-06-2018,95.9,emp3@company.com
+446,Employee 446,Engineering,active,91415.0,58,,91.4,emp446@company.com
+238,Employee 238,hr,Active,68619.0,57,,76.5,emp238@company.com
+496,Employee 496,Finance,Active,118637.0,26,"June 20, 2021",93.7,emp496@company.com
+782,Employee 782,hr,ACTIVE,112230.0,35,22/06/2023,63.4,emp782@company.com
+328,,Finance,ACTIVE,81706.0,61,"April 16, 2020",93.4,emp328@company.com
+548,Employee 548,,Inactive,40578.0,28,"October 31, 2021",79.6,emp548@company.com
+859,Employee 859,ENGINEERING,active,55532.0,31,01-05-2024,98.6,emp859@company.com
+530,Employee 530,,  active  ,95891.0,47,15/09/2021,61.5,emp530@company.com
+347,Employee 347,Engineering,inactive,78916.0,24,06-04-2020,99.0,emp347@company.com
+8,Employee 8,Engineering,active,74873.0,24,"January 18, 2018",68.3,emp8@company.com
+584,Employee 584,Engineering,active,,51,"January 31, 2022",98.9,emp584@company.com
+594,Employee 594,engineering,active,85846.0,55,26/02/2022,51.1,emp594@company.com
+588,,marketing,Inactive,117975.0,58,"February 10, 2022",74.1,emp588@company.com
+309,Employee 309,Sales,active,83390.0,41,2020-02-28,72.3,emp309@company.com
+10,Employee 10,hr,Active,88143.0,22,,,emp10@company.com
+994,Employee 994,Sales,Active,95018.0,63,15/12/2024,71.9,emp994@company.com
+232,Employee 232,Sales,active,46784.0,26,"August 15, 2019",,emp232@company.com
+630,Employee 630,Sales,active,85446.0,48,29/05/2022,56.6,emp630@company.com
+602,Employee 602,hr,inactive,100817.0,24,18/03/2022,85.5,emp602@company.com
+663,Employee 663,Marketing,ACTIVE,100517.0,44,08-21-2022,53.5,emp663@company.com
+10,Employee 10,hr,Active,88143.0,22,,,emp10@company.com
+916,Employee 916,Marketing,Active,62821.0,53,"May 30, 2024",60.8,emp916@company.com
+315,Employee 315,HR,ACTIVE,115201.0,23,03-14-2020,,emp315@company.com
+107,  Employee 107  ,Engineering,n/a,93159.0,35,09-29-2018,72.4,emp107@company.com
+824,Employee 824,,Inactive,116503.0,62,"October 07, 2023",50.8,emp824@company.com
+56,Employee 56,Finance,active,49057.0,25,"May 21, 2018",70.2,emp56@company.com
+121,,Sales,Inactive,79918.0,32,2018-11-04,61.0,emp121@company.com
+371,Employee 371,hr,Inactive,110120.0,54,08-04-2020,64.1,emp371@company.com
+26,Employee 26,hr,inactive,84218.0,39,05/03/2018,87.3,emp26@company.com
+73,Employee 73,marketing,Active,58504.0,63,2018-07-04,68.0,emp73@company.com
+1,Employee 1,hr,ACTIVE,99374.0,twenty-five,2018-01-01,,emp1@company.com
+45,Employee 45,Engineering,Active,49676.0,57,2018-04-23,68.8,emp45@company.com
+297,Employee 297,HR,inactive,59331.0,43,2020-01-28,74.7,emp297@company.com
+329,Employee 329,SALES,ACTIVE,9999999.0,unknown,2020-04-19,92.4,emp329@company.com
+248,Employee 248,Sales,Inactive,100392.0,32,"September 24, 2019",72.0,emp248@company.com
+337,Employee 337,SALES,Inactive,87694.0,44,2020-05-09,76.3,emp337@company.com
+352,Employee 352,hr,Active,65837.0,46,"June 17, 2020",94.9,emp352@company.com
+362,Employee 362,hr,active,99854.0,thirty,12/07/2020,93.0,emp362@company.com
+2,Employee 2,SALES,Active,41040.0,24,03/01/2018,53.0,emp2@company.com
+961,Employee 961,HR,ACTIVE,71107.0,26,,81.6,emp961@company.com
+421,Employee 421,Marketing,Inactive,52739.0,50,2020-12-10,65.3,emp421@company.com
+382,,engineering,Active,44927.0,61,01/09/2020,91.8,emp382@company.com
+695,Employee 695,engineering,Inactive,49054.0,30,11-11-2022,65.8,emp695@company.com
+540,Employee 540,Engineering,Active,55312.0,57,"October 11, 2021",75.1,emp540@company.com
+450,Employee 450,hr,Active,96465.0,36,22/02/2021,90.4,emp450@company.com
+623,Employee 623,Marketing,active,113335.0,26,05-11-2022,86.1,emp623@company.com
+210,Employee 210,ENGINEERING,Inactive,104077.0,54,,97.0,emp210@company.com
+555,Employee 555,Engineering,inactive,111776.0,55,11-18-2021,,emp555@company.com
+3,Employee 3,,Active,81299.0,43,01-06-2018,95.9,emp3@company.com
+482,Employee 482,engineering,active,86526.0,33,15/05/2021,57.1,emp482@company.com
+433,,Finance,ACTIVE,109631.0,,2021-01-10,91.5,emp433@company.com
+627,,HR,Active,47032.0,60,05-21-2022,85.6,emp627@company.com
+61,Employee 61,N/A,active,40193.0,53,2018-06-03,58.1,emp61@company.com
+622,Employee 622,engineering,Active,69838.0,37,08/05/2022,80.8,emp622@company.com
+756,Employee 756,Marketing,inactive,60129.0,27,"April 16, 2023",78.6,emp756@company.com
+93,Employee 93,ENGINEERING,Active,91995.0,63,2018-08-24,,emp93@company.com
+902,Employee 902,HR,Inactive,94463.0,31,24/04/2024,77.6,emp902@company.com
+463,,Engineering,Active,55058.0,32,03-28-2021,89.4,emp463@company.com
+667,Employee 667,Sales,active,93874.0,40,09-01-2022,73.8,emp667@company.com
+977,Employee 977,Marketing,Active,117942.0,,2024-11-02,89.5,emp977@company.com
+478,Employee 478,marketing,Active,61596.0,37,05/05/2021,68.3,emp478@company.com
+333,Employee 333,Finance,ACTIVE,,38,2020-04-29,53.3,emp333@company.com
+939,Employee 939,engineering,active,85643.0,29,,54.4,emp939@company.com
+701,Employee 701,HR,ACTIVE,47767.0,62,2022-11-26,53.4,emp701@company.com
+465,Employee 465,HR,Inactive,79273.0,62,2021-04-02,97.7,emp465@company.com
+356,,Finance,active,52267.0,36,"June 27, 2020",,emp356@company.com
+363,Employee 363,Finance,ACTIVE,50163.0,29,07-15-2020,93.6,emp363@company.com
+313,Employee 313,SALES,inactive,106911.0,63,2020-03-09,90.7,emp313@company.com
+319,Employee 319,marketing,ACTIVE,67593.0,33,03-24-2020,50.0,emp319@company.com
+4,Employee 4,ENGINEERING,inactive,106221.0,50,"January 08, 2018",64.0,emp4@company.com
+381,Employee 381,HR,inactive,105239.0,24,2020-08-30,,emp381@company.com
+183,Employee 183,SALES,inactive,107882.0,50,04-11-2019,,emp183@company.com
+717,Employee 717,ENGINEERING,inactive,91166.0,49,2023-01-06,76.6,emp717@company.com
+111,Employee 111,Sales,ACTIVE,101440.0,49,10-09-2018,,emp111@company.com
+531,Employee 531,SALES,active,119718.0,52,09-18-2021,67.6,emp531@company.com
+378,Employee 378,Sales,inactive,89325.0,50,,82.1,emp378@company.com
+714,Employee 714,HR,Inactive,76722.0,63,30/12/2022,61.9,emp714@company.com
+873,Employee 873,Sales,inactive,80537.0,34,2024-02-10,85.2,emp873@company.com
+940,Employee 940,hr,inactive,74244.0,42,"July 30, 2024",76.4,emp940@company.com
+732,Employee 732,Engineering,inactive,109840.0,38,"February 14, 2023",65.7,emp732@company.com
+293,Employee 293,Finance,ACTIVE,95265.0,46,2020-01-18,80.5,emp293@company.com
+437,Employee 437,Sales,Inactive,88291.0,47,2021-01-20,83.1,emp437@company.com
+836,Employee 836,hr,ACTIVE,115782.0,52,"November 07, 2023",51.0,emp836@company.com
+308,Employee 308,SALES,Active,69597.0,41,"February 25, 2020",,emp308@company.com
+290,  Employee 290  ,  marketing  ,inactive,118532.0,27,10/01/2020,70.4,emp290@company.com
+969,Employee 969,SALES,active,117960.0,47,,53.2,emp969@company.com
+216,Employee 216,Finance,  Inactive  ,88145.0,22,"July 05, 2019",89.4,emp216@company.com
+631,Employee 631,HR,inactive,59726.0,34,05-31-2022,89.8,emp631@company.com
+281,Employee 281,,Inactive,84572.0,26,2019-12-18,78.6,emp281@company.com
+674,Employee 674,HR,Active,114958.0,49,18/09/2022,55.9,emp674@company.com
+451,Employee 451,SALES,Inactive,76359.0,23,02-25-2021,,emp451@company.com
+299,Employee 299,hr,Inactive,98631.0,36,,73.5,emp299@company.com
+786,Employee 786,SALES,ACTIVE,112477.0,35,02/07/2023,68.0,emp786@company.com
+138,Employee 138,Marketing,inactive,108661.0,thirty,17/12/2018,71.7,emp138@company.com
+306,Employee 306,Engineering,inactive,83746.0,30,20/02/2020,100.0,emp306@company.com
+808,Employee 808,Engineering,active,80647.0,32,"August 27, 2023",95.8,emp808@company.com
+295,,Sales,active,60664.0,thirty-eight,01-23-2020,99.2,emp295@company.com
+600,Employee 600,hr,inactive,108898.0,46,"March 13, 2022",91.5,emp600@company.com
+582,Employee 582,Marketing,inactive,85289.0,34,26/01/2022,59.4,emp582@company.com
+30,Employee 30,HR,active,45940.0,51,,87.4,emp30@company.com
+166,Employee 166,Sales,Active,69269.0,46,27/02/2019,52.2,emp166@company.com
+249,Employee 249,HR,active,78974.0,50,2019-09-27,68.5,emp249@company.com
+311,Employee 311,Finance,inactive,42143.0,63,03-04-2020,,emp311@company.com
+686,Employee 686,HR,active,71094.0,26,19/10/2022,56.0,emp686@company.com
+844,Employee 844,ENGINEERING,Active,,64,"November 27, 2023",69.1,emp844@company.com
+343,Employee 343,Sales,Active,48452.0,63,05-25-2020,,emp343@company.com
+606,Employee 606,Engineering,Active,86526.0,22,,86.1,emp606@company.com
+527,Employee 527,HR,ACTIVE,57796.0,23,09-07-2021,53.4,emp527@company.com
+66,Employee 66,engineering,inactive,110211.0,39,16/06/2018,99.7,emp66@company.com
+632,Employee 632,engineering,active,63973.0,22,"June 03, 2022",90.6,emp632@company.com
+892,,hr,active,50537.0,22,"March 29, 2024",82.6,emp892@company.com
+255,Employee 255,ENGINEERING,active,106010.0,37,10-12-2019,67.9,emp255@company.com
+719,Employee 719,,active,74299.0,31,01-12-2023,73.6,emp719@company.com
+771,Employee 771,Engineering,active,77189.0,22,05-25-2023,59.9,emp771@company.com
+222,Employee 222,SALES,ACTIVE,106444.0,58,20/07/2019,60.6,emp222@company.com
+236,Employee 236,Engineering,  active  ,79566.0,36,"August 25, 2019",66.4,emp236@company.com
+430,Employee 430,Engineering,NA,42541.0,43,02/01/2021,60.5,emp430@company.com
+544,Employee 544,hr,ACTIVE,40230.0,42,"October 21, 2021",57.5,emp544@company.com
+441,Employee 441,Finance,Active,103595.0,,2021-01-30,64.2,emp441@company.com
+589,Employee 589,SALES,Inactive,,22,2022-02-13,77.4,emp589@company.com
+973,Employee 973,Sales,ACTIVE,68825.0,35,2024-10-22,92.5,emp973@company.com
+250,Employee 250,,Inactive,95115.0,49,30/09/2019,84.3,emp250@company.com
+579,Employee 579,hr,Active,80679.0,51,01-18-2022,54.3,emp579@company.com
+410,Employee 410,Sales,ACTIVE,82372.0,,12/11/2020,58.2,emp410@company.com
+72,Employee 72,Marketing,Active,60525.0,55,"July 01, 2018",74.9,emp72@company.com
+95,Employee 95,HR,active,57936.0,56,08-29-2018,56.4,emp95@company.com
+34,Employee 34,hr,ACTIVE,51898.0,52,26/03/2018,64.0,emp34@company.com
+645,Employee 645,    ,Active,95543.0,,2022-07-06,53.4,emp645@company.com
+260,Employee 260,  ENGINEERING  ,Inactive,105434.0,46,"October 25, 2019",59.6,emp260@company.com
+205,Employee 205,hr,inactive,110527.0,48,2019-06-06,,emp205@company.com
+799,Employee 799,,Inactive,99120.0,34,,88.7,emp799@company.com
+621,Employee 621,hr,Active,109412.0,,2022-05-06,,emp621@company.com
+366,Employee 366,engineering,Inactive,61509.0,44,22/07/2020,71.7,emp366@company.com
+78,Employee 78,Finance,Active,103629.0,30,17/07/2018,67.1,emp78@company.com
+85,null,  HR  ,active,109564.0,29,2018-08-03,50.7,emp85@company.com
+995,Employee 995,Sales,Active,111271.0,38,,97.6,emp995@company.com
+83,Employee 83,ENGINEERING,active,53624.0,,07-29-2018,,emp83@company.com
+526,Employee 526,HR,inactive,79371.0,62,,76.8,emp526@company.com
+440,Employee 440,  HR  ,Active,53077.0,55,"January 28, 2021",73.0,emp440@company.com
+568,Employee 568,marketing,active,114129.0,40,"December 21, 2021",,emp568@company.com
+561,Employee 561,marketing,ACTIVE,114683.0,37,2021-12-03,83.6,emp561@company.com
+543,Employee 543,  ENGINEERING  ,ACTIVE,84959.0,53,10-18-2021,51.9,emp543@company.com
+888,Employee 888,SALES,Active,118011.0,,"March 19, 2024",73.3,emp888@company.com
+332,Employee 332,Marketing,active,,23,"April 26, 2020",71.7,emp332@company.com
+6,,Engineering,inactive,79699.0,22,13/01/2018,81.2,emp6@company.com
+480,Employee 480,Finance,Inactive,43393.0,26,"May 10, 2021",82.3,emp480@company.com
+105,Employee 105,HR,active,60415.0,45,2018-09-24,50.3,emp105@company.com
+98,Employee 98,,ACTIVE,48782.0,27,06/09/2018,60.7,emp98@company.com
+833,Employee 833,ENGINEERING,Inactive,81197.0,57,2023-10-30,73.5,emp833@company.com
+788,Employee 788,Finance,active,73254.0,42,"July 07, 2023",77.6,emp788@company.com
+425,,Finance,inactive,92252.0,39,2020-12-20,50.7,emp425@company.com
+935,Employee 935,marketing,Active,61438.0,N/A,07-17-2024,55.0,emp935@company.com
+282,Employee 282,Sales,Active,42732.0,48,20/12/2019,88.5,emp282@company.com
+267,Employee 267,Engineering,Inactive,65564.0,,11-12-2019,67.8,emp267@company.com
+535,Employee 535,Sales,Inactive,,57,09-28-2021,,emp535@company.com
+454,Employee 454,marketing,  inactive  ,75055.0,25,05/03/2021,68.0,emp454@company.com
+360,Employee 360,HR,Inactive,91708.0,35,"July 07, 2020",67.8,emp360@company.com
+491,Employee 491,marketing,Inactive,102677.0,51,06-07-2021,64.6,emp491@company.com
+992,Employee 992,Marketing,  inactive  ,98029.0,,"December 10, 2024",55.1,emp992@company.com
+817,Employee 817,marketing,ACTIVE,100772.0,27,2023-09-19,56.7,emp817@company.com
+119,Employee 119,,ACTIVE,73336.0,62,10-29-2018,58.8,emp119@company.com
+635,Employee 635,ENGINEERING,Active,89787.0,27,06-11-2022,,emp635@company.com
+251,Employee 251,ENGINEERING,inactive,68373.0,50,10-02-2019,56.1,emp251@company.com
+406,Employee 406,SALES,Inactive,,32,02/11/2020,97.4,emp406@company.com
+718,Employee 718,Marketing,Inactive,96462.0,53,,95.0,emp718@company.com
+705,Employee 705,Marketing,active,67856.0,52,2022-12-07,76.4,emp705@company.com
+10,Employee 10,hr,Active,88143.0,22,,,emp10@company.com
+860,Employee 860,SALES,inactive,65947.0,63,"January 07, 2024",64.5,emp860@company.com
+197,Employee 197,Marketing,Active,73737.0,39,2019-05-17,65.6,emp197@company.com
+653,Employee 653,Sales,ACTIVE,,46,2022-07-27,78.6,emp653@company.com
+82,Employee 82,Sales,inactive,43260.0,28,27/07/2018,,emp82@company.com
+448,Employee 448,Engineering,active,,40,"February 17, 2021",83.7,emp448@company.com
+534,Employee 534,Sales,Active,83565.0,39,25/09/2021,96.4,emp534@company.com
+669,Employee 669,SALES,Active,42891.0,34,2022-09-06,64.9,emp669@company.com
+240,Employee 240,,Inactive,106558.0,42,,70.5,emp240@company.com
+412,Employee 412,SALES,Active,92105.0,38,"November 17, 2020",51.7,emp412@company.com
+212,Employee 212,Sales,ACTIVE,59512.0,41,"June 24, 2019",85.2,emp212@company.com
+774,Employee 774,Marketing,ACTIVE,75308.0,43,01/06/2023,65.8,emp774@company.com
+546,Employee 546,engineering,  active  ,102710.0,23,26/10/2021,54.1,emp546@company.com
+520,Employee 520,,  inactive  ,116954.0,,"August 20, 2021",,emp520@company.com
+228,Employee 228,,ACTIVE,99522.0,53,"August 04, 2019",65.4,emp228@company.com
+923,Employee 923,Engineering,active,71724.0,23,06-16-2024,71.0,emp923@company.com
+405,Employee 405,Marketing,inactive,47210.0,41,2020-10-30,62.1,emp405@company.com
+890,Employee 890,Sales,inactive,86031.0,41,24/03/2024,62.4,emp890@company.com
+178,Employee 178,engineering,Active,76343.0,28,29/03/2019,69.1,emp178@company.com
+7,Employee 7,Engineering,Active,66045.0,34,01-16-2018,94.8,emp7@company.com
+466,Employee 466,Sales,Inactive,67778.0,38,04/04/2021,57.2,emp466@company.com
+431,Employee 431,Marketing,inactive,,45,01-05-2021,79.7,emp431@company.com
+533,Employee 533,marketing,Active,98727.0,,2021-09-23,73.3,emp533@company.com
+696,Employee 696,Sales,Inactive,66571.0,29,"November 14, 2022",62.9,emp696@company.com
+479,Employee 479,NULL,active,,,05-07-2021,66.8,emp479@company.com
+689,Employee 689,HR,Inactive,47263.0,56,2022-10-27,73.9,emp689@company.com
+8,Employee 8,Engineering,active,74873.0,24,"January 18, 2018",68.3,emp8@company.com
+156,Employee 156,Finance,ACTIVE,61454.0,42,"February 01, 2019",,emp156@company.com
+358,Employee 358,Finance,ACTIVE,60815.0,unknown,02/07/2020,76.3,emp358@company.com
+585,Employee 585,marketing,Active,62268.0,38,2022-02-03,53.7,emp585@company.com
+224,Employee 224,Engineering,active,71774.0,57,"July 25, 2019",88.1,emp224@company.com
+330,Employee 330,HR,Active,112489.0,46,21/04/2020,,emp330@company.com
+634,,,ACTIVE,77408.0,,08/06/2022,,emp634@company.com
+823,Employee 823,SALES,Active,105512.0,48,10-05-2023,65.4,emp823@company.com
+869,Employee 869,hr,inactive,82905.0,49,2024-01-30,69.8,emp869@company.com
+612,Employee 612,hr,Active,46513.0,25,"April 13, 2022",92.7,emp612@company.com
+2,Employee 2,SALES,Active,41040.0,24,03/01/2018,53.0,emp2@company.com
+747,Employee 747,Sales,Inactive,55455.0,38,03-24-2023,56.8,emp747@company.com
+6,,Engineering,inactive,79699.0,22,13/01/2018,81.2,emp6@company.com
+810,Employee 810,Marketing,Inactive,117573.0,58,01/09/2023,67.9,emp810@company.com
+495,,marketing,active,54486.0,64,06-17-2021,51.4,emp495@company.com
+573,Employee 573,Finance,Active,,59,2022-01-03,71.1,emp573@company.com
+629,Employee 629,SALES,inactive,80343.0,42,,82.6,emp629@company.com
+763,,Marketing,inactive,41726.0,23,05-04-2023,67.1,emp763@company.com
+959,Employee 959,engineering,ACTIVE,95563.0,46,,67.1,emp959@company.com
+164,Employee 164,marketing,Inactive,51816.0,63,"February 22, 2019",73.5,emp164@company.com
+229,Employee 229,Engineering,ACTIVE,78335.0,58,,59.9,emp229@company.com
+524,Employee 524,Marketing,Active,60859.0,37,"August 31, 2021",96.3,emp524@company.com
+787,Employee 787,Marketing,Inactive,117479.0,46,07-05-2023,79.3,emp787@company.com
+213,,,active,111723.0,36,2019-06-27,,emp213@company.com
+826,Employee 826,Finance,inactive,,58,12/10/2023,78.2,emp826@company.com
+80,Employee 80,Marketing,n/a,75289.0,60,"July 22, 2018",87.2,emp80@company.com
+149,Employee 149,engineering,ACTIVE,83141.0,38,2019-01-14,77.3,emp149@company.com
+303,Employee 303,engineering,ACTIVE,114490.0,40,,56.8,emp303@company.com
+449,Employee 449,ENGINEERING,Inactive,-99999.0,49,2021-02-20,97.5,emp449@company.com
+502,Employee 502,Marketing,active,57224.0,38,05/07/2021,56.4,emp502@company.com
+549,Employee 549,,Active,60437.0,53,2021-11-03,93.1,emp549@company.com
+842,Employee 842,Sales,active,86951.0,22,22/11/2023,66.0,emp842@company.com
+44,Employee 44,engineering,ACTIVE,85056.0,39,"April 21, 2018",78.7,emp44@company.com
+494,Employee 494,SALES,inactive,43249.0,46,15/06/2021,94.0,emp494@company.com
+134,Employee 134,engineering,ACTIVE,104015.0,41,07/12/2018,54.1,emp134@company.com
+595,Employee 595,ENGINEERING,Inactive,68457.0,54,02-28-2022,75.0,emp595@company.com
+312,Employee 312,HR,inactive,41333.0,,"March 06, 2020",80.9,emp312@company.com
+508,Employee 508,HR,inactive,52130.0,64,,90.9,emp508@company.com
+656,Employee 656,SALES,Active,40352.0,43,"August 03, 2022",74.7,emp656@company.com
+517,Employee 517,hr,ACTIVE,45428.0,50,2021-08-13,53.2,emp517@company.com
+850,Employee 850,Sales,Active,67164.0,45,13/12/2023,84.9,emp850@company.com
+812,Employee 812,Finance,Inactive,61245.0,31,"September 06, 2023",99.1,emp812@company.com
+1,Employee 1,hr,ACTIVE,99374.0,twenty-five,2018-01-01,,emp1@company.com
+783,Employee 783,HR,Inactive,,31,06-24-2023,59.4,emp783@company.com
+383,Employee 383,,inactive,118113.0,48,09-04-2020,86.2,emp383@company.com
+317,Employee 317,Engineering,Active,61586.0,57,2020-03-19,72.8,emp317@company.com
+762,Employee 762,Engineering,Inactive,49177.0,26,02/05/2023,50.2,emp762@company.com
+592,Employee 592,Sales,active,51336.0,27,"February 21, 2022",51.7,emp592@company.com
+409,Employee 409,SALES,active,93163.0,54,2020-11-09,,emp409@company.com
+942,Employee 942,ENGINEERING,Inactive,62912.0,60,04/08/2024,84.8,emp942@company.com
+5,Employee 5,,ACTIVE,101961.0,53,2018-01-11,53.9,emp5@company.com
+751,Employee 751,engineering,Active,76492.0,38,04-03-2023,80.8,emp751@company.com
+173,Employee 173,HR,Inactive,,60,2019-03-17,52.4,emp173@company.com
+126,Employee 126,Engineering,Active,109644.0,22,16/11/2018,78.2,emp126@company.com
+697,Employee 697,SALES,active,117206.0,37,2022-11-16,69.8,emp697@company.com
+500,Employee 500,hr,active,42037.0,56,"June 30, 2021",54.5,emp500@company.com
+597,Employee 597,ENGINEERING,inactive,44551.0,45,2022-03-05,54.2,emp597@company.com
+972,Employee 972,  SALES  ,Inactive,113046.0,39,"October 20, 2024",64.7,emp972@company.com
+91,Employee 91,Marketing,inactive,103745.0,52,08-19-2018,78.3,emp91@company.com
+1,Employee 1,hr,ACTIVE,99374.0,twenty-five,2018-01-01,,emp1@company.com
+182,Employee 182,Finance,inactive,64976.0,58,09/04/2019,98.8,emp182@company.com
+364,Employee 364,,active,44026.0,37,"July 17, 2020",83.8,emp364@company.com
+275,Employee 275,hr,inactive,48554.0,28,12-03-2019,61.1,emp275@company.com
+753,Employee 753,Marketing,inactive,90986.0,23,2023-04-09,74.4,emp753@company.com
+963,,Finance,Active,,,,79.1,emp963@company.com
+70,Employee 70,missing,Active,70331.0,32,26/06/2018,70.9,emp70@company.com
+292,Employee 292,Finance,Inactive,100520.0,31,"January 15, 2020",84.4,emp292@company.com
+132,Employee 132,SALES,Active,114353.0,,"December 02, 2018",86.4,emp132@company.com
+301,Employee 301,engineering,inactive,58127.0,38,2020-02-07,85.6,emp301@company.com
+713,Employee 713,engineering,active,49088.0,,2022-12-27,83.7,emp713@company.com
+327,Employee 327,marketing,active,92633.0,43,04-14-2020,60.0,emp327@company.com
+145,Employee 145,marketing,Active,116785.0,44,2019-01-04,95.7,emp145@company.com
+1,Employee 1,hr,ACTIVE,99374.0,twenty-five,2018-01-01,,emp1@company.com
+964,Employee 964,,inactive,84302.0,46,,55.2,emp964@company.com
+887,Employee 887,Engineering,Inactive,119565.0,39,03-16-2024,85.4,emp887@company.com
+136,Employee 136,Finance,Active,71688.0,55,"December 12, 2018",72.3,emp136@company.com
+997,Employee 997,engineering,Active,87412.0,41,2024-12-23,88.9,emp997@company.com
+723,Employee 723,ENGINEERING,active,87085.0,38,01-22-2023,73.5,emp723@company.com
+165,Employee 165,,active,42862.0,47,2019-02-24,51.5,emp165@company.com
+29,Employee 29,HR,Active,99715.0,55,2018-03-13,62.2,emp29@company.com
+680,Employee 680,Sales,Inactive,81134.0,22,,58.9,emp680@company.com
+194,Employee 194,engineering,Inactive,60740.0,47,,77.5,emp194@company.com
+903,Employee 903,HR,Inactive,106284.0,59,04-26-2024,89.2,emp903@company.com
+814,Employee 814,ENGINEERING,ACTIVE,,57,12/09/2023,95.6,emp814@company.com
+434,Employee 434,hr,inactive,66472.0,44,,,emp434@company.com
+988,Employee 988,SALES,Active,117594.0,31,"November 30, 2024",56.2,emp988@company.com
+170,Employee 170,marketing,Inactive,77462.0,58,09/03/2019,73.0,emp170@company.com
+542,N/A,,active,95779.0,36,16/10/2021,65.6,emp542@company.com
+141,Employee 141,Sales,ACTIVE,84584.0,64,,99.5,emp141@company.com
+174,Employee 174,HR,ACTIVE,67276.0,57,19/03/2019,70.7,emp174@company.com
+7,Employee 7,Engineering,Active,66045.0,34,01-16-2018,94.8,emp7@company.com
+821,Employee 821,HR,inactive,43370.0,46,,79.7,emp821@company.com
+536,Employee 536,engineering,inactive,92600.0,51,"September 30, 2021",54.1,emp536@company.com
+962,  Employee 962  ,Marketing,inactive,,42,24/09/2024,77.4,emp962@company.com
+856,Employee 856,HR,inactive,66649.0,24,"December 28, 2023",52.9,emp856@company.com
+74,Employee 74,marketing,ACTIVE,64547.0,35,06/07/2018,94.5,emp74@company.com
+738,Employee 738,Finance,ACTIVE,42828.0,48,01/03/2023,91.3,emp738@company.com
+528,Employee 528,ENGINEERING,inactive,102612.0,49,"September 10, 2021",52.4,emp528@company.com
+239,Employee 239,SALES,Active,61631.0,,09-01-2019,50.6,emp239@company.com
+146,Employee 146,marketing,active,105299.0,48,06/01/2019,51.2,emp146@company.com
+853,Employee 853,Engineering,  Inactive  ,49528.0,32,2023-12-20,69.5,emp853@company.com
+235,,ENGINEERING,ACTIVE,90945.0,41,,71.3,emp235@company.com
+221,Employee 221,engineering,inactive,48664.0,39,2019-07-17,77.9,emp221@company.com
+215,Employee 215,engineering,inactive,,41,07-02-2019,99.7,emp215@company.com
+712,Employee 712,,Active,50024.0,44,"December 25, 2022",,emp712@company.com
+133,Employee 133,hr,inactive,60765.0,28,,72.2,emp133@company.com
+8,Employee 8,Engineering,active,74873.0,24,"January 18, 2018",68.3,emp8@company.com
+907,Employee 907,ENGINEERING,Active,46429.0,40,05-07-2024,93.1,emp907@company.com
+708,Employee 708,SALES,active,75831.0,36,"December 14, 2022",94.3,emp708@company.com
+423,Employee 423,SALES,Active,83242.0,,,84.2,emp423@company.com
+186,Employee 186,Engineering,inactive,62856.0,36,19/04/2019,96.8,emp186@company.com
+42,Employee 42,Engineering,active,98060.0,46,15/04/2018,67.6,emp42@company.com
+768,Employee 768,engineering,inactive,114119.0,49,"May 17, 2023",74.7,emp768@company.com
+109,Employee 109,SALES,Active,118799.0,23,2018-10-04,61.5,emp109@company.com
+636,Employee 636,ENGINEERING,inactive,69412.0,35,"June 13, 2022",95.7,emp636@company.com
+57,Employee 57,Marketing,Inactive,65499.0,29,2018-05-24,51.8,emp57@company.com
+483,  Employee 483  ,ENGINEERING,ACTIVE,69687.0,29,05-18-2021,54.2,emp483@company.com
+754,Employee 754,Engineering,inactive,112044.0,40,11/04/2023,92.1,emp754@company.com
+794,Employee 794,,Active,46301.0,30,22/07/2023,68.1,emp794@company.com
+469,Employee 469,ENGINEERING,Active,53243.0,59,2021-04-12,62.7,emp469@company.com
+927,Employee 927,engineering,NA,49202.0,58,06-27-2024,89.0,emp927@company.com
+436,Employee 436,marketing,inactive,67793.0,28,"January 17, 2021",53.8,emp436@company.com
+25,Employee 25,,inactive,55457.0,52,2018-03-03,54.8,emp25@company.com
+550,Employee 550,hr,ACTIVE,89344.0,,05/11/2021,61.4,emp550@company.com
+519,Employee 519,Marketing,Active,77153.0,62,08-18-2021,96.4,emp519@company.com
+10,Employee 10,hr,Active,88143.0,22,,,emp10@company.com
+668,Employee 668,Engineering,  Active  ,,36,"September 03, 2022",81.5,emp668@company.com
+2,Employee 2,SALES,Active,41040.0,24,03/01/2018,53.0,emp2@company.com
+998,Employee 998,marketing,Active,101202.0,25,25/12/2024,51.2,emp998@company.com
+339,Employee 339,engineering,inactive,91490.0,59,05-14-2020,,emp339@company.com
+52,Employee 52,Marketing,Inactive,71397.0,63,"May 11, 2018",82.4,emp52@company.com
+384,Employee 384,N/A,active,83620.0,28,"September 06, 2020",53.4,emp384@company.com
+862,Employee 862,marketing,active,65596.0,27,12/01/2024,94.7,emp862@company.com
+990,Employee 990,SALES,ACTIVE,63701.0,36,,97.5,emp990@company.com
+683,Employee 683,engineering,active,73357.0,56,10-11-2022,80.1,emp683@company.com
+996,Employee 996,Finance,active,113862.0,46,"December 20, 2024",56.4,emp996@company.com
+265,Employee 265,HR,active,117973.0,25,2019-11-07,68.5,emp265@company.com
+709,Employee 709,Finance,active,55656.0,59,2022-12-17,64.3,emp709@company.com
+766,,Finance,Inactive,97516.0,40,12/05/2023,95.8,emp766@company.com
+737,Employee 737,Sales,inactive,89179.0,40,2023-02-27,71.4,emp737@company.com
+445,Employee 445,Sales,inactive,65404.0,56,,76.9,emp445@company.com
+396,  Employee 396  ,HR,ACTIVE,,42,"October 07, 2020",58.2,emp396@company.com
+559,Employee 559,SALES,active,76774.0,40,11-28-2021,,emp559@company.com
+177,Employee 177,engineering,ACTIVE,,63,,97.3,emp177@company.com
+19,Employee 19,Sales,ACTIVE,61481.0,27,02-16-2018,56.8,emp19@company.com
+980,,Sales,Inactive,89474.0,54,"November 09, 2024",71.1,emp980@company.com
+539,Employee 539,engineering,Inactive,118005.0,49,10-08-2021,68.5,emp539@company.com
+614,Employee 614,Sales,active,76686.0,25,18/04/2022,99.8,emp614@company.com
+591,Employee 591,Marketing,Active,99217.0,55,02-18-2022,69.5,emp591@company.com
+368,Employee 368,SALES,ACTIVE,69522.0,23,"July 27, 2020",54.5,emp368@company.com
+84,Employee 84,Marketing,active,55052.0,34,"August 01, 2018",98.3,emp84@company.com
+62,Employee 62,    ,inactive,81494.0,50,06/06/2018,73.5,emp62@company.com
+515,Employee 515,Finance,active,67959.0,56,08-08-2021,89.5,emp515@company.com
+273,Employee 273,marketing,active,-99999.0,27,2019-11-27,50.6,emp273@company.com
+286,,hr,inactive,106620.0,31,31/12/2019,71.0,emp286@company.com
+361,Employee 361,SALES,inactive,113905.0,62,2020-07-10,97.0,emp361@company.com
+355,Employee 355,NA,inactive,112121.0,32,06-24-2020,63.8,emp355@company.com
+952,Employee 952,HR,active,113070.0,45,"August 30, 2024",80.7,emp952@company.com
+279,Employee 279,    ,ACTIVE,66148.0,,12-13-2019,83.8,emp279@company.com
+369,Employee 369,Engineering,ACTIVE,102385.0,51,2020-07-30,,emp369@company.com
+665,Employee 665,ENGINEERING,active,56134.0,,2022-08-26,76.7,emp665@company.com
+619,Employee 619,ENGINEERING,ACTIVE,117665.0,62,05-01-2022,77.0,emp619@company.com
+590,Employee 590,,Inactive,46482.0,32,15/02/2022,84.3,emp590@company.com
+658,Employee 658,Marketing,inactive,42632.0,58,08/08/2022,67.6,emp658@company.com
+9,Employee 9,engineering,  ACTIVE  ,85134.0,37,2018-01-21,67.3,emp9@company.com
+457,Employee 457,ENGINEERING,inactive,70881.0,56,2021-03-12,93.1,emp457@company.com
+394,Employee 394,,Inactive,108791.0,55,,94.7,emp394@company.com
+685,missing,  marketing  ,Inactive,103326.0,44,2022-10-17,64.8,emp685@company.com
+724,,Sales,Inactive,103920.0,41,"January 24, 2023",81.7,emp724@company.com
+376,Employee 376,Finance,inactive,66778.0,48,"August 17, 2020",94.1,emp376@company.com
+413,  missing  ,,Inactive,93505.0,,2020-11-20,52.3,emp413@company.com
+75,Employee 75,HR,ACTIVE,,37,07-09-2018,93.6,emp75@company.com
+948,Employee 948,engineering,Inactive,70384.0,30,"August 19, 2024",57.8,emp948@company.com
+501,Employee 501,Engineering,Inactive,85550.0,30,2021-07-03,86.7,emp501@company.com
+605,Employee 605,marketing,active,119344.0,25,2022-03-26,94.5,emp605@company.com
+115,Employee 115,hr,Active,,64,10-19-2018,53.8,emp115@company.com
+418,Employee 418,marketing,ACTIVE,44507.0,33,02/12/2020,74.4,emp418@company.com
+90,Employee 90,Marketing,Inactive,94750.0,58,16/08/2018,67.2,emp90@company.com
+991,Employee 991,hr,ACTIVE,54357.0,34,12-07-2024,66.8,emp991@company.com
+933,Employee 933,SALES,inactive,91252.0,26,2024-07-12,67.7,emp933@company.com
+875,Employee 875,SALES,active,105704.0,41,,71.7,emp875@company.com
+661,Employee 661,SALES,  ACTIVE  ,89689.0,35,2022-08-16,,emp661@company.com
+12,Employee 12,Finance,ACTIVE,108002.0,,"January 29, 2018",,emp12@company.com
+397,Employee 397,HR,active,101559.0,48,2020-10-10,95.3,emp397@company.com
+576,Employee 576,,active,119712.0,36,,67.0,emp576@company.com
+43,,Engineering,ACTIVE,41940.0,37,04-18-2018,58.3,emp43@company.com
+168,Employee 168,HR,ACTIVE,108722.0,N/A,"March 04, 2019",54.9,emp168@company.com
+417,Employee 417,Sales,inactive,113004.0,26,2020-11-30,70.1,emp417@company.com
+968,Employee 968,Marketing,Active,44436.0,45,"October 10, 2024",96.4,emp968@company.com
+427,Employee 427,HR,inactive,81320.0,,12-25-2020,80.9,emp427@company.com
+545,  Employee 545  ,engineering,Active,107087.0,44,2021-10-23,,emp545@company.com
+949,Employee 949,marketing,active,115788.0,59,2024-08-22,69.3,emp949@company.com
+1,Employee 1,hr,ACTIVE,99374.0,twenty-five,2018-01-01,,emp1@company.com
+905,Employee 905,engineering,inactive,66710.0,33,2024-05-01,,emp905@company.com
+662,Employee 662,Finance,inactive,59611.0,37,19/08/2022,,emp662@company.com
+258,Employee 258,engineering,inactive,49526.0,forty-two,,92.5,emp258@company.com
+336,Employee 336,,active,117319.0,35,"May 07, 2020",93.9,emp336@company.com
+16,Employee 16,,inactive,61401.0,25,"February 08, 2018",86.1,emp16@company.com
+679,,HR,inactive,67025.0,26,10-01-2022,74.1,emp679@company.com
+325,Employee 325,,active,65603.0,37,2020-04-08,77.7,emp325@company.com
+818,n/a,engineering,active,51735.0,63,22/09/2023,97.1,emp818@company.com
+223,Employee 223,Sales,Inactive,82491.0,53,07-23-2019,71.0,emp223@company.com
+180,,HR,active,115868.0,32,"April 03, 2019",96.7,emp180@company.com
+100,Employee 100,hr,inactive,63700.0,38,"September 11, 2018",53.7,emp100@company.com
+522,,HR,active,98196.0,39,26/08/2021,98.9,emp522@company.com
+23,Employee 23,SALES,Active,62646.0,,02-26-2018,,emp23@company.com
+357,Employee 357,  n/a  ,ACTIVE,54231.0,61,2020-06-29,95.2,emp357@company.com
+721,Employee 721,hr,active,59086.0,35,2023-01-17,80.1,emp721@company.com
+928,Employee 928,SALES,ACTIVE,47328.0,33,"June 29, 2024",,emp928@company.com
+758,Employee 758,  Sales  ,ACTIVE,119474.0,forty-two,21/04/2023,51.0,emp758@company.com
+341,Employee 341,SALES,active,,24,2020-05-19,69.7,emp341@company.com
+432,Employee 432,,Inactive,,62,"January 07, 2021",98.7,emp432@company.com
+596,,Finance,ACTIVE,,31,"March 03, 2022",93.5,emp596@company.com
+899,Employee 899,Marketing,active,115206.0,35,04-16-2024,92.0,emp899@company.com
+204,,ENGINEERING,  Inactive  ,85334.0,,"June 04, 2019",72.1,emp204@company.com
+761,,hr,Inactive,43934.0,28,2023-04-29,66.6,emp761@company.com
+94,Employee 94,ENGINEERING,None,92970.0,44,26/08/2018,92.0,emp94@company.com
+603,Employee 603,SALES,ACTIVE,58686.0,40,03-21-2022,50.4,emp603@company.com
+69,Employee 69,hr,Inactive,69620.0,57,2018-06-23,60.0,emp69@company.com
+954,,,n/a,105026.0,52,04/09/2024,,emp954@company.com
+285,Employee 285,Engineering,active,67980.0,,2019-12-28,,emp285@company.com
+866,Employee 866,SALES,ACTIVE,96072.0,52,23/01/2024,82.5,emp866@company.com
+435,Employee 435,ENGINEERING,active,84306.0,35,01-15-2021,76.2,emp435@company.com
+154,Employee 154,SALES,inactive,,33,27/01/2019,70.1,emp154@company.com
+76,Employee 76,hr,ACTIVE,84864.0,61,"July 11, 2018",69.1,emp76@company.com
+789,Employee 789,Sales,inactive,41945.0,61,2023-07-10,90.8,emp789@company.com
+581,Employee 581,ENGINEERING,ACTIVE,115223.0,59,,92.1,emp581@company.com
+447,,,ACTIVE,69170.0,48,02-15-2021,62.3,emp447@company.com
+189,Employee 189,Engineering,active,75664.0,45,2019-04-27,58.7,emp189@company.com
+272,Employee 272,marketing,Inactive,41068.0,26,"November 25, 2019",76.4,emp272@company.com
+237,Employee 237,marketing,Inactive,93532.0,55,2019-08-27,88.0,emp237@company.com
+488,Employee 488,marketing,Active,82517.0,36,"May 31, 2021",95.3,emp488@company.com
+560,Employee 560,Finance,Active,,62,"December 01, 2021",81.1,emp560@company.com
+118,Employee 118,ENGINEERING,N/A,48948.0,31,27/10/2018,81.4,emp118@company.com
+881,Employee 881,HR,active,108416.0,61,2024-03-01,72.3,emp881@company.com
+513,Employee 513,Engineering,inactive,93077.0,53,2021-08-02,87.5,emp513@company.com
+598,Employee 598,SALES,ACTIVE,108229.0,29,08/03/2022,,emp598@company.com
+644,Employee 644,marketing,ACTIVE,57816.0,25,"July 04, 2022",69.4,emp644@company.com
+127,Employee 127,SALES,inactive,68445.0,63,11-19-2018,59.2,emp127@company.com
+117,Employee 117,HR,ACTIVE,88848.0,62,2018-10-24,69.6,emp117@company.com
+474,Employee 474,engineering,inactive,78472.0,,25/04/2021,69.1,emp474@company.com
+3,Employee 3,,Active,81299.0,43,01-06-2018,95.9,emp3@company.com
+58,Employee 58,SALES,Inactive,81779.0,twenty-five,26/05/2018,73.2,emp58@company.com
+729,Employee 729,ENGINEERING,  ACTIVE  ,86804.0,62,2023-02-06,53.9,emp729@company.com
+981,  Employee 981  ,marketing,ACTIVE,86108.0,22,,58.0,emp981@company.com
+370,Employee 370,HR,Active,107779.0,62,,95.4,emp370@company.com
+269,Employee 269,marketing,inactive,116687.0,59,2019-11-17,91.4,emp269@company.com
+47,Employee 47,Sales,n/a,105488.0,58,04-28-2018,60.8,emp47@company.com
+350,Employee 350,hr,Active,104368.0,53,11/06/2020,98.8,emp350@company.com
+196,Employee 196,Finance,active,109607.0,64,"May 14, 2019",93.8,emp196@company.com
+103,Employee 103,Marketing,ACTIVE,96322.0,40,09-18-2018,93.3,emp103@company.com
+900,Employee 900,engineering,Active,82624.0,46,"April 19, 2024",89.4,emp900@company.com
+746,Employee 746,ENGINEERING,active,42862.0,57,22/03/2023,58.4,emp746@company.com
+894,,marketing,ACTIVE,40377.0,24,03/04/2024,76.7,emp894@company.com
+264,Employee 264,Sales,inactive,95341.0,26,"November 04, 2019",88.2,emp264@company.com
+444,Employee 444,engineering,Inactive,64407.0,50,"February 07, 2021",83.9,emp444@company.com
+793,Employee 793,Sales,ACTIVE,97849.0,35,,52.5,emp793@company.com
+305,Employee 305,engineering,inactive,113121.0,32,2020-02-17,,emp305@company.com
+342,Employee 342,Marketing,inactive,76201.0,47,22/05/2020,55.9,emp342@company.com
+937,Employee 937,Finance,ACTIVE,9999999.0,32,2024-07-22,65.4,emp937@company.com
+314,Employee 314,,Active,53198.0,29,11/03/2020,68.2,emp314@company.com
+150,Employee 150,marketing,active,9999999.0,41,17/01/2019,52.6,emp150@company.com
+125,Employee 125,Finance,Inactive,74961.0,thirty,2018-11-14,55.4,emp125@company.com
+847,Employee 847,engineering,ACTIVE,94152.0,27,12-05-2023,80.1,emp847@company.com
+886,Employee 886,Finance,Active,55531.0,52,14/03/2024,93.7,emp886@company.com
+51,Employee 51,HR,active,74235.0,63,05-08-2018,52.9,emp51@company.com
+354,Employee 354,SALES,Inactive,113010.0,23,22/06/2020,83.9,emp354@company.com
+999,Employee 999,ENGINEERING,active,49519.0,32,12-28-2024,60.4,emp999@company.com
+143,Employee 143,HR,ACTIVE,44909.0,63,12-30-2018,72.0,emp143@company.com
+471,Employee 471,Engineering,ACTIVE,,50,04-17-2021,96.4,emp471@company.com
+400,-,Sales,ACTIVE,50502.0,31,"October 17, 2020",75.9,emp400@company.com
+930,Employee 930,HR,  Active  ,53219.0,26,04/07/2024,56.9,emp930@company.com
+321,Employee 321,marketing,ACTIVE,114718.0,23,2020-03-29,76.1,emp321@company.com
+20,Employee 20,Finance,inactive,61311.0,38,"February 18, 2018",95.7,emp20@company.com
+908,Employee 908,,ACTIVE,44238.0,forty-two,"May 09, 2024",69.7,emp908@company.com
+851,Employee 851,Sales,Inactive,67831.0,53,12-15-2023,76.9,emp851@company.com
+895,Employee 895,HR,Active,116385.0,45,04-06-2024,87.6,emp895@company.com
+408,Employee 408,engineering,active,,,"November 07, 2020",85.6,emp408@company.com
+538,Employee 538,marketing,Inactive,69055.0,29,05/10/2021,81.9,emp538@company.com
+694,Employee 694,ENGINEERING,inactive,104648.0,29,09/11/2022,50.0,emp694@company.com
+39,Employee 39,marketing,Inactive,,47,04-08-2018,66.5,emp39@company.com
+176,Employee 176,Finance,Active,105971.0,29,"March 24, 2019",95.2,emp176@company.com
+246,Employee 246,Finance,Active,70996.0,44,19/09/2019,75.0,emp246@company.com
+893,Employee 893,hr,Inactive,92828.0,46,2024-04-01,69.1,emp893@company.com
+722,Employee 722,hr,active,79691.0,35,19/01/2023,87.1,emp722@company.com
+944,Employee 944,Engineering,active,104351.0,52,"August 09, 2024",92.6,emp944@company.com
+925,Employee 925,,inactive,91688.0,,2024-06-22,93.5,emp925@company.com
+155,Employee 155,n/a,inactive,112476.0,43,01-30-2019,83.2,emp155@company.com
+639,Employee 639,Finance,active,68877.0,45,06-21-2022,86.4,emp639@company.com
+288,Employee 288,engineering,ACTIVE,94950.0,61,"January 05, 2020",81.7,emp288@company.com
+626,Employee 626,HR,inactive,66734.0,62,19/05/2022,73.3,emp626@company.com
+742,Employee 742,marketing,inactive,103212.0,thirty-eight,11/03/2023,73.3,emp742@company.com
+570,,hr,active,66203.0,39,26/12/2021,84.5,emp570@company.com
+802,Employee 802,ENGINEERING,inactive,109820.0,33,12/08/2023,64.7,emp802@company.com
+18,Employee 18,Sales,inactive,43959.0,N/A,13/02/2018,90.4,emp18@company.com
+128,Employee 128,Sales,Active,68008.0,31,"November 21, 2018",64.8,emp128@company.com
+323,Employee 323,marketing,inactive,115224.0,,,61.1,emp323@company.com
+256,Employee 256,ENGINEERING,active,71888.0,28,"October 15, 2019",96.1,emp256@company.com
+791,Employee 791,engineering,Active,109614.0,46,07-15-2023,,emp791@company.com
+4,Employee 4,ENGINEERING,inactive,106221.0,50,"January 08, 2018",64.0,emp4@company.com
+191,Employee 191,hr,inactive,,thirty,05-02-2019,79.3,emp191@company.com
+116,Employee 116,HR,active,,28,"October 22, 2018",97.0,emp116@company.com
+666,Employee 666,Sales,active,90080.0,23,29/08/2022,92.1,emp666@company.com
+607,Employee 607,,inactive,65930.0,61,03-31-2022,67.6,emp607@company.com
+181,Employee 181,Finance,Inactive,114281.0,55,2019-04-06,52.3,emp181@company.com
+302,Employee 302,Engineering,ACTIVE,70720.0,36,10/02/2020,90.7,emp302@company.com
+830,Employee 830,Finance,ACTIVE,54625.0,40,23/10/2023,55.2,emp830@company.com
+901,Employee 901,marketing,Active,105141.0,41,2024-04-21,55.9,emp901@company.com
+781,Employee 781,,ACTIVE,91927.0,22,2023-06-19,66.5,emp781@company.com
+740,Employee 740,engineering,inactive,99437.0,59,"March 06, 2023",76.7,emp740@company.com
+716,Employee 716,Finance,active,102438.0,56,"January 04, 2023",76.3,emp716@company.com
+518,Employee 518,HR,Inactive,107430.0,32,15/08/2021,62.4,emp518@company.com
+373,Employee 373,SALES,Active,63571.0,22,2020-08-09,64.5,emp373@company.com
+46,,SALES,Active,45631.0,26,26/04/2018,52.0,emp46@company.com
+978,Employee 978,SALES,Inactive,84115.0,27,04/11/2024,57.5,emp978@company.com
+158,Employee 158,Finance,active,,39,06/02/2019,69.3,emp158@company.com
+803,Employee 803,Marketing,inactive,104046.0,56,08-14-2023,68.3,emp803@company.com
+172,Employee 172,HR,Inactive,66948.0,42,"March 14, 2019",83.3,emp172@company.com
+17,Employee 17,SALES,ACTIVE,,thirty-eight,2018-02-10,94.7,emp17@company.com
+512,Employee 512,marketing,Inactive,41059.0,33,"July 31, 2021",58.7,emp512@company.com
+49,Employee 49,ENGINEERING,Inactive,107282.0,41,2018-05-03,,emp49@company.com
+192,Employee 192,Finance,ACTIVE,50385.0,38,"May 04, 2019",70.1,emp192@company.com
+906,Employee 906,SALES,Inactive,65469.0,26,04/05/2024,999.9,emp906@company.com
+516,Employee 516,Engineering,active,,56,"August 10, 2021",88.1,emp516@company.com
+735,,marketing,Active,93147.0,60,02-21-2023,64.8,emp735@company.com
+741,Employee 741,HR,active,108912.0,30,2023-03-09,85.2,emp741@company.com
+481,Employee 481,Sales,inactive,119995.0,45,2021-05-13,88.8,emp481@company.com
+284,Employee 284,,active,50660.0,27,"December 26, 2019",99.7,emp284@company.com
+775,Employee 775,Engineering,inactive,,30,06-04-2023,83.9,emp775@company.com
+707,Employee 707,SALES,Inactive,96630.0,,12-12-2022,51.4,emp707@company.com
+226,Employee 226,HR,Active,109238.0,,30/07/2019,65.9,emp226@company.com
+27,Employee 27,Sales,active,60968.0,42,03-08-2018,85.7,emp27@company.com
+843,Employee 843,Finance,Active,100993.0,26,,67.2,emp843@company.com
+438,,Finance,inactive,116751.0,54,23/01/2021,91.4,emp438@company.com
+3,Employee 3,,Active,81299.0,43,01-06-2018,95.9,emp3@company.com
+365,Employee 365,  Sales  ,Active,112113.0,49,2020-07-20,50.9,emp365@company.com
+230,Employee 230,HR,Inactive,56077.0,,09/08/2019,77.3,emp230@company.com
+38,,ENGINEERING,ACTIVE,117654.0,42,05/04/2018,76.7,emp38@company.com
+670,Employee 670,engineering,  Active  ,71108.0,,,80.8,emp670@company.com
+5,Employee 5,,ACTIVE,101961.0,53,2018-01-11,53.9,emp5@company.com
+375,Employee 375,,active,87451.0,54,08-14-2020,59.0,emp375@company.com
+470,Employee 470,,inactive,118084.0,36,14/04/2021,51.6,emp470@company.com
+6,,Engineering,inactive,79699.0,22,13/01/2018,81.2,emp6@company.com
+688,Employee 688,SALES,ACTIVE,94161.0,51,"October 24, 2022",57.1,emp688@company.com
+917,Employee 917,Sales,Active,86309.0,48,2024-06-01,58.5,emp917@company.com
+759,Employee 759,hr,Active,105175.0,46,,85.8,emp759@company.com
+784,Employee 784,HR,Active,87361.0,33,"June 27, 2023",64.1,emp784@company.com
+195,Employee 195,Sales,active,88352.0,36,05-12-2019,54.5,emp195@company.com
+921,Employee 921,Finance,active,51505.0,42,2024-06-11,80.4,emp921@company.com
+931,Employee 931,  engineering  ,active,,64,07-07-2024,98.1,emp931@company.com
+504,Employee 504,Marketing,Inactive,50894.0,61,"July 10, 2021",75.6,emp504@company.com
+7,Employee 7,Engineering,Active,66045.0,34,01-16-2018,94.8,emp7@company.com
+896,Employee 896,marketing,ACTIVE,72722.0,51,"April 08, 2024",73.6,emp896@company.com
+580,Employee 580,Engineering,active,76942.0,54,"January 21, 2022",71.8,emp580@company.com
+161,,hr,Inactive,61569.0,55,,83.5,emp161@company.com
+681,  Employee 681  ,marketing,Inactive,,58,2022-10-06,91.0,emp681@company.com
+163,  Employee 163  ,None,Inactive,58368.0,23,02-19-2019,85.4,emp163@company.com
+706,Employee 706,Sales,Inactive,56580.0,,09/12/2022,,emp706@company.com
+757,Employee 757,SALES,inactive,42107.0,34,2023-04-19,91.4,emp757@company.com
+153,Employee 153,Finance,ACTIVE,73410.0,twenty-five,2019-01-24,55.3,emp153@company.com
+801,Employee 801,,active,82247.0,twenty-five,2023-08-09,,emp801@company.com
+755,Employee 755,ENGINEERING,active,94567.0,,,54.5,emp755@company.com
+815,Employee 815,Marketing,NULL,98915.0,38,09-14-2023,78.2,emp815@company.com
+112,Employee 112,engineering,active,,22,"October 12, 2018",72.7,emp112@company.com
+227,Employee 227,Marketing,Active,78562.0,49,08-02-2019,54.6,emp227@company.com
+884,,engineering,Inactive,40971.0,27,"March 09, 2024",69.5,emp884@company.com
+104,Employee 104,ENGINEERING,ACTIVE,79773.0,50,"September 21, 2018",56.7,emp104@company.com
+422,Employee 422,  engineering  ,inactive,83675.0,,13/12/2020,88.2,emp422@company.com
+420,Employee 420,HR,ACTIVE,58964.0,64,"December 08, 2020",86.0,emp420@company.com
+809,Employee 809,Finance,ACTIVE,108788.0,42,2023-08-30,78.9,emp809@company.com
+587,Employee 587,Engineering,Inactive,103718.0,37,02-08-2022,72.0,emp587@company.com
+2,Employee 2,SALES,Active,41040.0,24,03/01/2018,53.0,emp2@company.com
+673,Employee 673,,active,,40,2022-09-16,,emp673@company.com
+120,Employee 120,Engineering,ACTIVE,,53,"November 01, 2018",76.1,emp120@company.com
+54,Employee 54,Finance,Inactive,50824.0,,16/05/2018,96.0,emp54@company.com
+152,,marketing,active,81517.0,35,"January 22, 2019",,emp152@company.com
+404,Employee 404,engineering,Active,69930.0,29,"October 28, 2020",96.2,emp404@company.com
+7,Employee 7,Engineering,Active,66045.0,34,01-16-2018,94.8,emp7@company.com
+208,Employee 208,Finance,Inactive,51328.0,42,"June 14, 2019",82.2,emp208@company.com
+659,Employee 659,SALES,ACTIVE,58940.0,33,08-11-2022,70.2,emp659@company.com
+910,Employee 910,Sales,ACTIVE,119720.0,unknown,14/05/2024,90.6,emp910@company.com
+979,Employee 979,Marketing,Inactive,81318.0,64,11-07-2024,70.0,emp979@company.com
+9,Employee 9,engineering,  ACTIVE  ,85134.0,37,2018-01-21,67.3,emp9@company.com
+870,  Employee 870  ,HR,Inactive,43893.0,38,02/02/2024,69.6,emp870@company.com
+37,,Engineering,ACTIVE,76809.0,41,2018-04-03,63.7,emp37@company.com
+453,Employee 453,Finance,Inactive,119082.0,44,2021-03-02,66.9,emp453@company.com
+652,Employee 652,Marketing,active,,23,"July 24, 2022",58.0,emp652@company.com
+254,Employee 254,hr,Inactive,101727.0,,10/10/2019,60.0,emp254@company.com
+304,Employee 304,Marketing,ACTIVE,48532.0,47,"February 15, 2020",52.0,emp304@company.com
+911,Employee 911,Sales,Active,98707.0,45,05-17-2024,55.9,emp911@company.com
+572,Employee 572,HR,active,86696.0,43,"December 31, 2021",50.8,emp572@company.com
+624,Employee 624,Marketing,ACTIVE,110650.0,twenty-five,"May 13, 2022",,emp624@company.com
+765,Employee 765,Marketing,missing,78831.0,57,2023-05-09,54.0,emp765@company.com
+993,Employee 993,marketing,Inactive,106567.0,55,2024-12-13,80.4,emp993@company.com
+263,Employee 263,hr,Inactive,84631.0,33,11-02-2019,61.1,emp263@company.com
+611,Employee 611,engineering,Active,113669.0,63,04-10-2022,77.4,emp611@company.com
+298,,,active,40789.0,41,30/01/2020,73.0,emp298@company.com
+415,Employee 415,Engineering,active,88152.0,61,11-25-2020,67.4,emp415@company.com
+151,Employee 151,Engineering,inactive,,23,01-19-2019,83.0,emp151@company.com
+849,Employee 849,ENGINEERING,inactive,105679.0,46,2023-12-10,96.5,emp849@company.com
+641,Employee 641,engineering,active,103227.0,43,2022-06-26,99.9,emp641@company.com
+957,Employee 957,marketing,Active,115103.0,38,2024-09-11,59.5,emp957@company.com
+551,Employee 551,Engineering,Active,66897.0,,11-08-2021,68.1,emp551@company.com
+852,Employee 852,Sales,active,113509.0,34,"December 18, 2023",90.8,emp852@company.com
+489,Employee 489,hr,ACTIVE,40917.0,22,2021-06-02,80.9,emp489@company.com
+711,Employee 711,engineering,Inactive,104113.0,46,12-22-2022,54.8,emp711@company.com
+148,Employee 148,Finance,active,50845.0,,"January 12, 2019",,emp148@company.com
+147,Employee 147,marketing,active,56838.0,36,01-09-2019,51.8,emp147@company.com
+778,Employee 778,,active,,57,12/06/2023,53.1,emp778@company.com
+3,Employee 3,,Active,81299.0,43,01-06-2018,95.9,emp3@company.com
+854,Employee 854,SALES,inactive,,31,23/12/2023,73.3,emp854@company.com
+951,Employee 951,HR,inactive,102582.0,50,08-27-2024,62.2,emp951@company.com
+660,Employee 660,Marketing,ACTIVE,119204.0,51,"August 14, 2022",63.7,emp660@company.com
+349,Employee 349,,ACTIVE,103296.0,53,2020-06-09,86.2,emp349@company.com
+464,Employee 464,marketing,ACTIVE,45735.0,27,"March 30, 2021",80.7,emp464@company.com
+326,Employee 326,marketing,Inactive,62942.0,24,11/04/2020,87.1,emp326@company.com
+187,Employee 187,engineering,Active,46876.0,22,04-21-2019,88.7,emp187@company.com
+124,Employee 124,engineering,inactive,58905.0,44,"November 11, 2018",99.8,emp124@company.com
+920,Employee 920,hr,ACTIVE,55482.0,28,"June 09, 2024",90.3,emp920@company.com
+609,Employee 609,SALES,ACTIVE,79220.0,63,2022-04-05,81.0,emp609@company.com
+144,,Finance,ACTIVE,108156.0,51,"January 01, 2019",85.6,emp144@company.com
+752,Employee 752,HR,ACTIVE,93327.0,33,"April 06, 2023",64.1,emp752@company.com
+10,Employee 10,hr,Active,88143.0,22,,,emp10@company.com
+198,Employee 198,hr,inactive,65799.0,52,20/05/2019,58.6,emp198@company.com
+610,Employee 610,Sales,Inactive,51107.0,,08/04/2022,,emp610@company.com
+280,Employee 280,Marketing,Inactive,116819.0,31,"December 15, 2019",52.8,emp280@company.com
+294,Employee 294,,Inactive,,61,20/01/2020,64.5,emp294@company.com
+897,Employee 897,HR,ACTIVE,81567.0,61,2024-04-11,97.0,emp897@company.com
+401,Employee 401,Finance,inactive,77671.0,26,2020-10-20,70.0,emp401@company.com
+123,Employee 123,Finance,Inactive,62384.0,60,11-09-2018,65.3,emp123@company.com
+184,Employee 184,Finance,ACTIVE,100518.0,54,"April 14, 2019",92.5,emp184@company.com
+203,Employee 203,Marketing,active,104624.0,52,06-01-2019,98.4,emp203@company.com
+439,Employee 439,engineering,Inactive,64609.0,48,01-25-2021,64.3,emp439@company.com
+247,Employee 247,engineering,active,41358.0,63,09-22-2019,73.3,emp247@company.com
+416,Employee 416,Engineering,Active,63483.0,,"November 27, 2020",85.8,emp416@company.com
+837,  N/A  ,Marketing,inactive,97676.0,55,2023-11-09,86.0,emp837@company.com
+825,Employee 825,hr,Inactive,50272.0,39,2023-10-10,95.3,emp825@company.com
+975,Employee 975,Engineering,Inactive,116554.0,29,10-28-2024,80.4,emp975@company.com
+828,,Sales,active,115795.0,41,"October 17, 2023",83.0,emp828@company.com
+955,Employee 955,hr,active,84537.0,55,09-06-2024,78.2,emp955@company.com
+130,,ENGINEERING,Active,114598.0,,27/11/2018,75.1,emp130@company.com
+638,Employee 638,engineering,ACTIVE,59006.0,,18/06/2022,67.7,emp638@company.com
+403,N/A,HR,Active,59777.0,22,10-25-2020,80.6,emp403@company.com
+845,Employee 845,ENGINEERING,ACTIVE,107387.0,27,2023-11-30,,emp845@company.com
+831,Employee 831,marketing,ACTIVE,62726.0,35,10-25-2023,84.6,emp831@company.com
+736,,engineering,Inactive,78173.0,62,"February 24, 2023",57.9,emp736@company.com
+982,Employee 982,Marketing,Inactive,104899.0,,14/11/2024,70.2,emp982@company.com
+220,Employee 220,HR,Active,44225.0,,"July 15, 2019",54.5,emp220@company.com
+642,Employee 642,Sales,ACTIVE,44169.0,46,29/06/2022,62.7,emp642@company.com
+984,Employee 984,null,active,86526.0,24,"November 20, 2024",57.2,emp984@company.com
+811,Employee 811,Sales,ACTIVE,55917.0,38,09-04-2023,87.8,emp811@company.com
+868,Employee 868,Sales,ACTIVE,48640.0,54,"January 28, 2024",97.8,emp868@company.com
+989,Employee 989,SALES,Active,52189.0,41,2024-12-02,98.3,emp989@company.com
+625,-,HR,inactive,,40,2022-05-16,95.3,emp625@company.com
+904,Employee 904,hr,Active,52318.0,50,"April 29, 2024",70.7,emp904@company.com
+820,Employee 820,Sales,active,109627.0,54,"September 27, 2023",89.8,emp820@company.com
+387,Employee 387,Marketing,ACTIVE,49948.0,61,09-14-2020,67.2,emp387@company.com
+9,Employee 9,engineering,  ACTIVE  ,85134.0,37,2018-01-21,67.3,emp9@company.com
+807,Employee 807,engineering,ACTIVE,62327.0,59,08-25-2023,70.4,emp807@company.com
+510,,marketing,Active,67196.0,50,26/07/2021,,emp510@company.com
+268,Employee 268,Sales,Active,96140.0,52,"November 15, 2019",58.2,emp268@company.com
+882,Employee 882,SALES,Inactive,108898.0,45,04/03/2024,57.6,emp882@company.com
+442,Employee 442,Finance,Active,47069.0,53,02/02/2021,59.0,emp442@company.com
+497,Employee 497,hr,active,103745.0,58,2021-06-23,72.9,emp497@company.com
+113,Employee 113,hr,active,88228.0,23,2018-10-14,96.3,emp113@company.com
+692,Employee 692,Engineering,inactive,51071.0,57,"November 03, 2022",94.6,emp692@company.com
+233,Employee 233,hr,inactive,41629.0,N/A,2019-08-17,69.3,emp233@company.com
+936,Employee 936,engineering,inactive,115823.0,37,"July 20, 2024",72.5,emp936@company.com
+608,Employee 608,HR,Inactive,105049.0,40,"April 03, 2022",78.0,emp608@company.com
+672,Employee 672,hr,Inactive,98666.0,29,"September 13, 2022",55.9,emp672@company.com
+374,Employee 374,Marketing,Inactive,111199.0,25,12/08/2020,71.1,emp374@company.com
+664,Employee 664,  engineering  ,inactive,43266.0,29,"August 24, 2022",79.2,emp664@company.com
+909,Employee 909,Marketing,inactive,67835.0,46,2024-05-12,91.9,emp909@company.com
+234,Employee 234,Finance,Inactive,53708.0,23,20/08/2019,70.4,emp234@company.com
+5,Employee 5,,ACTIVE,101961.0,53,2018-01-11,53.9,emp5@company.com
+846,Employee 846,HR,ACTIVE,119694.0,34,02/12/2023,67.7,emp846@company.com
+677,Employee 677,SALES,Active,115664.0,,2022-09-26,80.4,emp677@company.com
+318,,,active,88792.0,60,22/03/2020,82.9,emp318@company.com
+649,Employee 649,engineering,inactive,104486.0,40,2022-07-16,77.3,emp649@company.com
+411,,Finance,Active,88481.0,forty-two,11-15-2020,54.1,emp411@company.com
+966,Employee 966,Sales,inactive,75457.0,46,05/10/2024,87.5,emp966@company.com
+710,Employee 710,engineering,inactive,81904.0,48,20/12/2022,75.0,emp710@company.com
+359,Employee 359,Finance,Inactive,44125.0,25,07-04-2020,69.5,emp359@company.com
+259,N/A,HR,inactive,113711.0,26,10-23-2019,70.3,emp259@company.com
+745,Employee 745,hr,Inactive,63444.0,27,2023-03-19,85.3,emp745@company.com
+628,,marketing,Active,93013.0,22,"May 24, 2022",59.0,emp628@company.com
+633,Employee 633,Marketing,inactive,85198.0,53,2022-06-06,57.0,emp633@company.com
+283,Employee 283,ENGINEERING,ACTIVE,92420.0,48,12-23-2019,78.3,emp283@company.com
+377,Employee 377,Sales,inactive,112320.0,44,2020-08-20,96.7,emp377@company.com
+385,Employee 385,HR,active,,50,2020-09-09,95.1,emp385@company.com
+225,Employee 225,Finance,inactive,58498.0,48,2019-07-28,80.3,emp225@company.com
+7,Employee 7,Engineering,Active,66045.0,34,01-16-2018,94.8,emp7@company.com
+877,Employee 877,marketing,inactive,107760.0,43,2024-02-20,77.5,emp877@company.com
+473,Employee 473,ENGINEERING,ACTIVE,97052.0,50,2021-04-22,93.1,emp473@company.com
+348,Employee 348,engineering,Active,112217.0,33,"June 06, 2020",85.3,emp348@company.com
+506,Employee 506,Finance,Inactive,103554.0,38,16/07/2021,50.7,emp506@company.com
+640,Employee 640,hr,inactive,47049.0,55,"June 23, 2022",94.1,emp640@company.com
+6,,Engineering,inactive,79699.0,22,13/01/2018,81.2,emp6@company.com
+798,Employee 798,marketing,ACTIVE,112252.0,33,02/08/2023,91.4,emp798@company.com
+1000,Employee 1000,hr,active,71016.0,35,"December 31, 2024",65.0,emp1000@company.com
+974,Employee 974,Sales,active,87891.0,33,,91.0,emp974@company.com
+620,Employee 620,Marketing,Inactive,81349.0,53,"May 03, 2022",73.5,emp620@company.com
+953,Employee 953,HR,active,41892.0,33,2024-09-01,60.1,emp953@company.com
+865,Employee 865,HR,inactive,69112.0,58,,999.9,emp865@company.com
+646,Employee 646,hr,active,46665.0,64,09/07/2022,64.0,emp646@company.com
+913,Employee 913,Engineering,inactive,104006.0,27,2024-05-22,91.2,emp913@company.com
+557,Employee 557,Marketing,Active,50293.0,44,2021-11-23,57.5,emp557@company.com
+682,Employee 682,Engineering,ACTIVE,58758.0,61,09/10/2022,62.3,emp682@company.com
+578,Employee 578,Sales,ACTIVE,92331.0,24,16/01/2022,72.3,emp578@company.com
+796,Employee 796,Engineering,ACTIVE,96579.0,46,"July 28, 2023",,emp796@company.com
+86,Employee 86,Sales,ACTIVE,47252.0,64,,76.4,emp86@company.com
+243,Employee 243,ENGINEERING,ACTIVE,109761.0,47,09-12-2019,92.0,emp243@company.com
+699,null,SALES,Inactive,58890.0,53,11-21-2022,66.9,emp699@company.com
+941,Employee 941,HR,Inactive,64600.0,55,2024-08-02,61.1,emp941@company.com
+160,Employee 160,marketing,Inactive,107865.0,33,"February 11, 2019",57.0,emp160@company.com
+525,Employee 525,SALES,Active,109433.0,49,2021-09-02,70.5,emp525@company.com
+36,Employee 36,Sales,Inactive,47586.0,45,"March 31, 2018",71.3,emp36@company.com
+541,Employee 541,marketing,Inactive,116266.0,49,2021-10-13,54.8,emp541@company.com
+171,Employee 171,ENGINEERING,active,57450.0,37,,82.2,emp171@company.com
+655,Employee 655,Finance,ACTIVE,93386.0,58,08-01-2022,,emp655@company.com
+971,Employee 971,hr,Active,51156.0,31,10-17-2024,,emp971@company.com
+924,Employee 924,Engineering,ACTIVE,95062.0,50,"June 19, 2024",90.3,emp924@company.com
+914,Employee 914,Finance,active,94278.0,31,24/05/2024,91.9,emp914@company.com
+6,,Engineering,inactive,79699.0,22,13/01/2018,81.2,emp6@company.com
+734,Employee 734,Sales,ACTIVE,109935.0,36,19/02/2023,90.9,emp734@company.com
+96,Employee 96,SALES,Inactive,76367.0,63,"September 01, 2018",56.8,emp96@company.com
+564,Employee 564,HR,Active,96693.0,40,,97.2,emp564@company.com
+241,Employee 241,,active,109006.0,,2019-09-07,61.3,emp241@company.com
+743,Employee 743,marketing,active,-99999.0,32,03-14-2023,93.6,emp743@company.com
+864,Employee 864,SALES,Inactive,42377.0,58,"January 18, 2024",91.2,emp864@company.com
+575,Employee 575,ENGINEERING,Inactive,100270.0,55,01-08-2022,88.2,emp575@company.com
+691,Employee 691,Marketing,Inactive,95268.0,51,11-01-2022,57.4,emp691@company.com
+461,Employee 461,engineering,Active,87627.0,59,2021-03-22,88.4,emp461@company.com
+554,Employee 554,hr,Inactive,,22,15/11/2021,98.0,emp554@company.com
+858,Employee 858,engineering,active,114350.0,57,02/01/2024,89.1,emp858@company.com
+945,Employee 945,Sales,Inactive,107413.0,62,2024-08-12,85.8,emp945@company.com
+207,Employee 207,,Active,118996.0,42,,85.4,emp207@company.com
+393,Employee 393,marketing,active,88816.0,forty-two,2020-09-29,,emp393@company.com
+795,Employee 795,Finance,ACTIVE,117172.0,,07-25-2023,63.8,emp795@company.com
+871,Employee 871,HR,Inactive,55456.0,,02-04-2024,68.2,emp871@company.com
+398,Employee 398,Finance,inactive,78405.0,60,12/10/2020,57.2,emp398@company.com
+767,Employee 767,engineering,Inactive,54116.0,,05-14-2023,71.5,emp767@company.com
+915,Employee 915,hr,inactive,47897.0,,05-27-2024,70.9,emp915@company.com
+218,Employee 218,Engineering,Active,51720.0,54,10/07/2019,63.5,emp218@company.com
+5,Employee 5,,ACTIVE,101961.0,53,2018-01-11,53.9,emp5@company.com
+769,Employee 769,marketing,inactive,,40,2023-05-19,64.3,emp769@company.com
+643,,Marketing,Active,43816.0,49,07-01-2022,89.4,emp643@company.com
+965,,None,ACTIVE,113237.0,52,2024-10-02,,emp965@company.com
+613,Employee 613,HR,ACTIVE,86727.0,54,2022-04-15,86.8,emp613@company.com
+739,Employee 739,Finance,  ACTIVE  ,52364.0,32,03-04-2023,52.2,emp739@company.com
+547,Employee 547,,Inactive,44357.0,40,,66.2,emp547@company.com
+726,Employee 726,marketing,ACTIVE,61054.0,34,,79.5,emp726@company.com
+986,Employee 986,,ACTIVE,56107.0,55,,98.3,emp986@company.com
+684,Employee 684,HR,ACTIVE,53917.0,58,"October 14, 2022",84.3,emp684@company.com
+99,Employee 99,,inactive,51137.0,61,09-08-2018,,emp99@company.com
+805,Employee 805,Finance,ACTIVE,86615.0,30,2023-08-20,99.5,emp805@company.com
+728,Employee 728,ENGINEERING,Active,,29,"February 04, 2023",59.7,emp728@company.com
+574,Employee 574,ENGINEERING,inactive,,32,06/01/2022,77.6,emp574@company.com
+407,Employee 407,Sales,inactive,,40,,76.2,emp407@company.com
+503,Employee 503,Sales,active,,38,07-08-2021,97.3,emp503@company.com
+48,,SALES,Active,,30,"May 01, 2018",73.9,emp48@company.com
+33,,Engineering,Inactive,117448.0,34,,,emp33@company.com
+780,Employee 780,SALES,inactive,95355.0,43,"June 17, 2023",63.6,emp780@company.com
+840,Employee 840,Marketing,Active,69482.0,64,,74.8,emp840@company.com
+201,,ENGINEERING,Inactive,104653.0,41,2019-05-27,64.5,emp201@company.com
+135,Employee 135,HR,ACTIVE,55037.0,23,12-09-2018,,emp135@company.com
+28,  Employee 28  ,Engineering,Inactive,54706.0,61,"March 11, 2018",87.9,emp28@company.com
+947,Employee 947,Engineering,ACTIVE,73138.0,46,,65.7,emp947@company.com
+231,Employee 231,engineering,inactive,52937.0,55,08-12-2019,71.1,emp231@company.com
+490,Employee 490,hr,Active,73342.0,N/A,05/06/2021,,emp490@company.com
+773,Employee 773,HR,inactive,50887.0,31,2023-05-30,76.3,emp773@company.com
+379,Employee 379,HR,Active,41997.0,43,08-25-2020,94.4,emp379@company.com
+289,,hr,active,64078.0,,2020-01-07,86.0,emp289@company.com
+419,Employee 419,Sales,Inactive,89887.0,23,12-05-2020,56.8,emp419@company.com
+675,Employee 675,Engineering,ACTIVE,90690.0,29,09-21-2022,89.0,emp675@company.com
+392,Employee 392,Sales,active,59699.0,46,"September 27, 2020",68.9,emp392@company.com
+593,Employee 593,Finance,ACTIVE,,23,2022-02-23,66.9,emp593@company.com
+499,Employee 499,Sales,Inactive,117188.0,55,06-28-2021,76.4,emp499@company.com
+139,Employee 139,SALES,active,117523.0,48,12-20-2018,80.0,emp139@company.com
+63,Employee 63,HR,inactive,54710.0,49,06-08-2018,58.1,emp63@company.com
+472,Employee 472,Sales,ACTIVE,102692.0,58,"April 20, 2021",52.1,emp472@company.com
+648,Employee 648,Engineering,inactive,52050.0,26,"July 14, 2022",86.1,emp648@company.com
+129,Employee 129,hr,inactive,110251.0,40,2018-11-24,93.0,emp129@company.com
+1,Employee 1,hr,ACTIVE,99374.0,twenty-five,2018-01-01,,emp1@company.com
+521,Employee 521,Finance,  inactive  ,105787.0,61,2021-08-23,85.2,emp521@company.com
+839,,NA,Inactive,68599.0,30,11-15-2023,92.5,emp839@company.com
+2,Employee 2,SALES,Active,41040.0,24,03/01/2018,53.0,emp2@company.com
+65,Employee 65,hr,active,80699.0,62,2018-06-13,72.8,emp65@company.com
+813,Employee 813,hr,active,59992.0,29,2023-09-09,87.5,emp813@company.com
+15,missing,Finance,inactive,88448.0,47,02-05-2018,58.3,emp15@company.com
+157,Employee 157,SALES,active,84929.0,29,2019-02-04,92.7,emp157@company.com
+41,Employee 41,marketing,inactive,112939.0,55,2018-04-13,59.9,emp41@company.com
+493,Employee 493,HR,ACTIVE,-99999.0,47,2021-06-12,68.3,emp493@company.com
+380,Employee 380,Sales,ACTIVE,114860.0,35,"August 27, 2020",68.5,emp380@company.com
+188,Employee 188,hr,ACTIVE,101427.0,62,"April 24, 2019",82.6,emp188@company.com
+764,Employee 764,engineering,Inactive,78454.0,unknown,"May 07, 2023",91.8,emp764@company.com
+217,Employee 217,SALES,inactive,117417.0,,2019-07-07,83.6,emp217@company.com
+922,Employee 922,hr,Inactive,41215.0,49,14/06/2024,60.9,emp922@company.com
+792,Employee 792,engineering,inactive,119845.0,23,"July 17, 2023",77.6,emp792@company.com
+53,Employee 53,marketing,active,107626.0,50,2018-05-14,93.0,emp53@company.com
+879,Employee 879,Sales,Active,,38,02-25-2024,81.1,emp879@company.com
+338,  Employee 338  ,hr,active,67366.0,62,12/05/2020,65.8,emp338@company.com
+749,Employee 749,marketing,Inactive,46466.0,39,2023-03-29,71.5,emp749@company.com
+720,Employee 720,ENGINEERING,active,,34,"January 14, 2023",95.7,emp720@company.com
+725,Employee 725,hr,Inactive,108472.0,22,,95.0,emp725@company.com
+296,Employee 296,hr,Active,83139.0,55,"January 25, 2020",62.1,emp296@company.com
+702,Employee 702,Finance,Active,84061.0,40,29/11/2022,53.4,emp702@company.com
+252,Employee 252,ENGINEERING,Active,,34,"October 05, 2019",52.5,emp252@company.com
+727,,Finance,ACTIVE,111119.0,41,02-01-2023,84.9,emp727@company.com
+462,,HR,Inactive,83201.0,56,25/03/2021,68.2,emp462@company.com
+456,Employee 456,engineering,Active,106775.0,63,"March 10, 2021",84.7,emp456@company.com
+271,Employee 271,marketing,Active,89990.0,61,11-22-2019,63.0,emp271@company.com
+816,Employee 816,hr,Active,100782.0,53,"September 17, 2023",65.0,emp816@company.com
+863,Employee 863,Marketing,active,98216.0,50,,51.2,emp863@company.com
+270,Employee 270,ENGINEERING,active,112534.0,28,20/11/2019,85.3,emp270@company.com
+4,Employee 4,ENGINEERING,inactive,106221.0,50,"January 08, 2018",64.0,emp4@company.com
+202,Employee 202,marketing,Active,48563.0,47,,74.4,emp202@company.com
+162,Employee 162,HR,Inactive,88017.0,25,16/02/2019,61.6,emp162@company.com
+556,Employee 556,marketing,Active,87376.0,54,"November 21, 2021",90.5,emp556@company.com
+730,,Engineering,inactive,117520.0,30,09/02/2023,97.6,emp730@company.com
+402,Employee 402,Marketing,inactive,64601.0,43,22/10/2020,57.3,emp402@company.com
+703,,Engineering,ACTIVE,106379.0,55,12-02-2022,62.7,emp703@company.com
+477,Employee 477,Finance,Inactive,61219.0,29,2021-05-02,83.2,emp477@company.com
+822,Employee 822,Finance,inactive,80418.0,26,02/10/2023,70.3,emp822@company.com
+772,None,hr,ACTIVE,117641.0,39,"May 27, 2023",89.0,emp772@company.com
+106,Employee 106,hr,active,59492.0,,26/09/2018,74.1,emp106@company.com
+566,Employee 566,Finance,inactive,56472.0,26,16/12/2021,56.2,emp566@company.com
+390,Employee 390,Finance,Inactive,105425.0,41,22/09/2020,65.0,emp390@company.com
+2,Employee 2,SALES,Active,41040.0,24,03/01/2018,53.0,emp2@company.com
+9,Employee 9,engineering,  ACTIVE  ,85134.0,37,2018-01-21,67.3,emp9@company.com
+4,Employee 4,ENGINEERING,inactive,106221.0,50,"January 08, 2018",64.0,emp4@company.com
+562,Employee 562,Sales,active,93820.0,62,06/12/2021,69.6,emp562@company.com
+932,Employee 932,SALES,Inactive,104135.0,61,"July 10, 2024",84.9,emp932@company.com
+81,Employee 81,SALES,Active,95947.0,22,2018-07-24,81.9,emp81@company.com
+206,Employee 206,hr,Inactive,47679.0,44,09/06/2019,77.5,emp206@company.com
+35,Employee 35,Engineering,active,105060.0,,03-28-2018,92.4,emp35@company.com
+943,Employee 943,Marketing,inactive,114321.0,32,08-07-2024,73.5,emp943@company.com
+776,Employee 776,,missing,72505.0,43,"June 06, 2023",89.6,emp776@company.com
+509,Employee 509,engineering,inactive,113222.0,54,2021-07-23,52.9,emp509@company.com
+428,,,ACTIVE,88582.0,25,"December 28, 2020",80.3,emp428@company.com
+455,Employee 455,Engineering,inactive,88013.0,30,03-07-2021,50.5,emp455@company.com
+8,Employee 8,Engineering,active,74873.0,24,"January 18, 2018",68.3,emp8@company.com
+367,Employee 367,engineering,ACTIVE,104520.0,30,07-25-2020,96.1,emp367@company.com
+92,Employee 92,hr,Active,87257.0,29,"August 21, 2018",56.5,emp92@company.com
+340,Employee 340,Sales,ACTIVE,105936.0,64,"May 17, 2020",78.2,emp340@company.com
+898,Employee 898,ENGINEERING,Inactive,74754.0,,14/04/2024,57.4,emp898@company.com
+565,Employee 565,Sales,ACTIVE,101504.0,45,2021-12-14,68.5,emp565@company.com
+346,Employee 346,Marketing,inactive,113673.0,37,,63.4,emp346@company.com
+777,Employee 777,HR,inactive,42309.0,44,,93.9,emp777@company.com
+242,Employee 242,Marketing,Inactive,77539.0,26,09/09/2019,79.8,emp242@company.com
+14,Employee 14,SALES,Active,63300.0,55,03/02/2018,,emp14@company.com
+316,Employee 316,engineering,Active,83186.0,,"March 16, 2020",65.1,emp316@company.com
+601,Employee 601,Sales,inactive,76282.0,56,2022-03-16,86.9,emp601@company.com
+388,Employee 388,Engineering,inactive,96179.0,58,"September 17, 2020",74.0,emp388@company.com
+274,Employee 274,hr,ACTIVE,88297.0,29,30/11/2019,92.2,emp274@company.com
+167,Employee 167,ENGINEERING,ACTIVE,68302.0,45,03-01-2019,64.8,emp167@company.com
+841,Employee 841,Engineering,Active,74300.0,45,2023-11-20,85.7,emp841@company.com
+21,,,Active,91773.0,22,2018-02-21,70.4,emp21@company.com
+647,Employee 647,Finance,Active,116518.0,34,07-11-2022,58.0,emp647@company.com
+819,,Finance,inactive,,24,09-24-2023,59.7,emp819@company.com
+485,Employee 485,Engineering,inactive,88263.0,35,2021-05-23,57.3,emp485@company.com
+3,Employee 3,,Active,81299.0,43,01-06-2018,95.9,emp3@company.com
+505,Employee 505,SALES,active,64676.0,63,2021-07-13,82.3,emp505@company.com
+832,Employee 832,  hr  ,ACTIVE,106771.0,23,"October 28, 2023",85.2,emp832@company.com
+244,None,marketing,ACTIVE,84379.0,thirty-eight,"September 14, 2019",87.2,emp244@company.com
+567,Employee 567,engineering,inactive,118315.0,36,12-19-2021,77.1,emp567@company.com
+876,Employee 876,ENGINEERING,active,45134.0,63,"February 17, 2024",59.4,emp876@company.com
+563,Employee 563,Sales,Inactive,93634.0,43,12-08-2021,59.9,emp563@company.com
+6,,Engineering,inactive,79699.0,22,13/01/2018,81.2,emp6@company.com
+687,Employee 687,Finance,ACTIVE,83766.0,26,,57.9,emp687@company.com
+958,Employee 958,ENGINEERING,Inactive,,29,14/09/2024,96.2,emp958@company.com
+190,Employee 190,Finance,Inactive,41407.0,58,29/04/2019,71.9,emp190@company.com
+976,Employee 976,Marketing,Active,47854.0,44,"October 30, 2024",,emp976@company.com
+700,Employee 700,Finance,inactive,44439.0,30,"November 24, 2022",77.8,emp700@company.com
+511,Employee 511,Engineering,ACTIVE,43931.0,41,07-28-2021,54.3,emp511@company.com
+475,n/a,HR,Inactive,65405.0,55,04-27-2021,94.8,emp475@company.com
+857,Employee 857,hr,Inactive,68206.0,42,2023-12-31,91.9,emp857@company.com
+748,Employee 748,,Active,105024.0,40,"March 27, 2023",81.7,emp748@company.com
+253,  Employee 253  ,ENGINEERING,Active,117230.0,46,2019-10-07,82.2,emp253@company.com
+22,Employee 22,hr,n/a,45296.0,60,23/02/2018,95.7,emp22@company.com
+460,Employee 460,Marketing,active,89855.0,36,"March 20, 2021",91.2,emp460@company.com
+277,Employee 277,HR,active,119962.0,28,2019-12-08,999.9,emp277@company.com
+956,,Marketing,inactive,46797.0,23,"September 09, 2024",89.0,emp956@company.com
+386,Employee 386,,ACTIVE,57777.0,29,12/09/2020,91.7,emp386@company.com
+806,Employee 806,Engineering,inactive,72504.0,29,22/08/2023,54.0,emp806@company.com
+344,Employee 344,Finance,ACTIVE,103181.0,61,"May 27, 2020",73.5,emp344@company.com
+770,Employee 770,hr,ACTIVE,107781.0,,,96.8,emp770@company.com
+131,Employee 131,Finance,inactive,41726.0,62,11-29-2018,54.5,emp131@company.com
+872,Employee 872,Sales,Active,92485.0,24,"February 07, 2024",75.2,emp872@company.com
+88,,,ACTIVE,66667.0,,"August 11, 2018",63.1,emp88@company.com
+331,Employee 331,Engineering,ACTIVE,82961.0,60,04-24-2020,,emp331@company.com
+467,Employee 467,    ,Active,42878.0,24,04-07-2021,89.8,emp467@company.com
+122,Employee 122,N/A,Inactive,41614.0,54,06/11/2018,,emp122@company.com
+5,Employee 5,,ACTIVE,101961.0,53,2018-01-11,53.9,emp5@company.com
+861,Employee 861,  engineering  ,Active,,,2024-01-10,79.6,emp861@company.com

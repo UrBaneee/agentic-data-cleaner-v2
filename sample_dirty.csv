@@ -1,0 +1,11 @@
+Name,Age,Email,Salary,JoinDate,Department,Score
+  Alice ,25,alice@example.com,50000.0,2021-03-15,Engineering,88.5
+Bob,30,bob@example.com,62000.0,15/04/2020,Marketing ,92.0
+carol,28,CAROL@Example.COM,58000.0,"March 10, 2022",engineering,
+Bob,30,bob@example.com,62000.0,15/04/2020,Marketing,92.0
+,999,invalid-email,9999999.0,2023-01-01,null,76.3
+DAVE,27,,55000.0,2020-07-22,HR,85.0
+Eve,thirty-two,eve@example.com,,2021-11-30,Engineering,91.2
+  Frank ,31,frank@example.com,61000.0,02-28-2022,marketing,78.9
+Grace,,grace@example.com,57000.0,,HR,88.1
+N/A,26,dave@example.com,53000.0,2022-06-01,Engineering,83.4

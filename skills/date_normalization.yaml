@@ -1,0 +1,52 @@
+# date_normalization.yaml
+skill_name: Date Normalization
+description: |
+  Standardize date columns to a consistent ISO 8601 format (YYYY-MM-DD by default).
+  Uses pandas date parsing to handle a wide variety of input formats
+  (MM/DD/YYYY, DD-Mon-YY, YYYY/MM/DD, etc.). Values that fail to parse
+  become NaN rather than crashing. An optional output_format param
+  lets callers override the target strftime pattern.
+
+when_to_use:
+  - Profiling detects object columns with looks_date = true
+  - issues_detected includes "date_format_inconsistency"
+  - Date columns contain mixed or non-standard formats
+
+inputs:
+  - dataset_path
+  - profiling_report
+
+outputs:
+  - cleaned_dataset_path
+  - change_summary
+
+decision_signals:
+  - looks_date
+  - date_format_inconsistency
+
+params_schema:
+  date_columns:
+    type: list[str]
+    description: |
+      Columns to normalize. The planner populates this from profiling columns
+      where looks_date=True. If empty, the tool is a no-op.
+    example: ["order_date", "created_at", "event_ts"]
+  output_format:
+    type: str
+    description: |
+      strftime format string for the output values. Defaults to "%Y-%m-%d" (ISO 8601).
+    example: "%d/%m/%Y"
+
+effects:
+  produces_new_dataset_version: true
+  produces_diff: true
+
+risks:
+  - Failed date parses produce NaN values which may propagate downstream
+  - Ambiguous formats (e.g. 01/02/03) may be interpreted differently than expected
+  - Locale-specific month names may not parse without additional configuration
+
+reversibility: reversible_with_diff
+
+mcp_tool: normalize_dates
+type: Transform

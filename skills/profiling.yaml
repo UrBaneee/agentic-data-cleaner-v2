@@ -1,0 +1,30 @@
+# profiling.yaml
+# TODO: Define skill configuration
+skill_name: Data Profiling
+description: |
+  Analyze the dataset to understand its structure, data types, missing patterns,
+  duplicates, and potential data quality issues.
+
+when_to_use:
+  - At the beginning of every cleaning run
+  - When a new dataset version is introduced
+
+inputs:
+  - dataset_path
+
+outputs:
+  - profiling_report
+
+decision_signals:
+  - high_null_ratio
+  - mixed_type_columns
+  - possible_primary_keys
+  - potential_duplicates
+  - outlier_candidates
+
+risks:
+  - Sampling bias if dataset is large
+
+reversibility: fully_reversible
+
+mcp_tool: profiling

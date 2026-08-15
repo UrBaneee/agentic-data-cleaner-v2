@@ -1,0 +1,208 @@
+# mcp_server/tools/deduplicate.py
+from __future__ import annotations
+from typing import Any, Dict
+from pathlib import Path
+
+from ._utils import ensure_dirs, read_csv, write_csv
+from .generate_diff import run as diff_run
+
+"""
+Tool: deduplicate
+
+What this tool does (as implemented):
+- Reads the input CSV into a DataFrame.
+- Removes duplicate rows:
+  - If params["method"] == "exact" (default): use df.drop_duplicates()
+    - If params["subset"] is provided (e.g., ["email"]), drop duplicates based on those columns.
+    - Otherwise, drop fully duplicated rows.
+  - If params["method"] == "fuzzy":
+    - Requires params["subset"] — list of columns to match on (if empty, falls back to exact)
+    - Uses rapidfuzz for similarity matching (conditional import — if not installed, falls back to exact)
+    - threshold = params.get("threshold", 85) — similarity score 0-100
+    - Algorithm: for each column in subset, compute token_sort_ratio between all pairs
+    - Performance: block by first character of first subset column; cap at max_comparisons
+    - Group similar records, keep the first occurrence (stable sort by index)
+- Writes a new dataset version to:
+  {run_dir}/data_versions/{dataset_stem}__deduplicate.csv
+- Generates a diff artifact via diff_run(...) and writes it under:
+  {run_dir}/diffs/...
+
+Inputs:
+- dataset_path (str): Path to the current dataset CSV.
+- params (Dict[str, Any]):
+  - method (str, optional): "exact" (default) or "fuzzy"
+  - subset (List[str], optional): columns to consider when deduplicating.
+  - threshold (int, optional): similarity score 0-100 for fuzzy (default 85)
+  - max_comparisons (int, optional): cap on pairwise comparisons (default 50000)
+- run_dir (str): Stage run directory where artifacts are written.
+
+Outputs (returned dict):
+- output_dataset_path (str): Path to the newly written dataset CSV.
+- diff_path (str): Path to the generated diff JSON.
+- change_summary (dict): Summary with method, threshold, rows_before, rows_removed, groups_merged.
+
+Side effects:
+- Produces a new dataset version (CSV).
+- Produces a diff artifact.
+"""
+
+
+def _fuzzy_dedup(df, subset, threshold, max_comparisons):
+    """
+    Perform fuzzy deduplication using rapidfuzz.
+    Returns (deduplicated_df, groups_merged).
+    """
+    try:
+        from rapidfuzz.fuzz import token_sort_ratio
+    except ImportError:
+        return df, 0, True  # (result_df, groups_merged, fell_back)
+
+    if not subset:
+        return df, 0, False
+
+    # Sort by index for stability
+    df = df.sort_index()
+
+    # Union-Find for grouping similar rows
+    parent = list(range(len(df)))
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(x, y):
+        px, py = find(x), find(y)
+        if px != py:
+            parent[py] = px
+
+    indices = list(range(len(df)))
+    first_col = subset[0]
+
+    # Block by first character of the first subset column to avoid O(n^2)
+    blocks: Dict[str, list] = {}
+    col_vals = df[first_col].fillna("").astype(str).tolist()
+    for idx in indices:
+        key = col_vals[idx][:1].lower() if col_vals[idx] else ""
+        blocks.setdefault(key, []).append(idx)
+
+    comparisons_done = 0
+    for block_indices in blocks.values():
+        if len(block_indices) < 2:
+            continue
+        n = len(block_indices)
+        for i in range(n):
+            for j in range(i + 1, n):
+                if comparisons_done >= max_comparisons:
+                    break
+                row_i = block_indices[i]
+                row_j = block_indices[j]
+                # Check similarity across all subset columns (case-insensitive)
+                similar = True
+                for col in subset:
+                    val_i = str(df.iloc[row_i][col]).lower() if not _is_null(df.iloc[row_i][col]) else ""
+                    val_j = str(df.iloc[row_j][col]).lower() if not _is_null(df.iloc[row_j][col]) else ""
+                    score = token_sort_ratio(val_i, val_j)
+                    if score < threshold:
+                        similar = False
+                        break
+                comparisons_done += 1
+                if similar:
+                    union(row_i, row_j)
+            if comparisons_done >= max_comparisons:
+                break
+
+    # Keep first occurrence in each group
+    seen_roots = set()
+    keep_mask = []
+    groups_merged = 0
+    for i in range(len(df)):
+        root = find(i)
+        if root not in seen_roots:
+            seen_roots.add(root)
+            keep_mask.append(True)
+        else:
+            keep_mask.append(False)
+            groups_merged += 1
+
+    result_df = df[keep_mask].reset_index(drop=True)
+    return result_df, groups_merged, False
+
+
+def _is_null(val):
+    import pandas as pd
+    try:
+        return pd.isna(val)
+    except (TypeError, ValueError):
+        return False
+
+
+def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, Any]:
+    d = ensure_dirs(run_dir)
+    df = read_csv(dataset_path)
+
+    method = params.get("method", "exact")
+    rows_before = len(df)
+    groups_merged = 0
+    fell_back = False
+    warning_msg = None
+
+    if method == "fuzzy":
+        subset = params.get("subset") or []
+        # Default raised from 85 → 92: at 85% token_sort_ratio, sequentially
+        # numbered strings (e.g. "Employee 1" / "Employee 10") and formatted IDs
+        # can chain together via Union-Find, collapsing thousands of rows into one.
+        # 92% is still permissive enough to catch real typo/variant duplicates.
+        threshold = int(params.get("threshold", 92))
+        max_comparisons = int(params.get("max_comparisons", 50000))
+
+        if not subset:
+            # Fall back to exact if subset is empty
+            df2 = df.drop_duplicates(keep="first")
+            method = "exact"
+            warning_msg = "fuzzy method requested but subset is empty; falling back to exact"
+        else:
+            df2, groups_merged, fell_back = _fuzzy_dedup(df, subset, threshold, max_comparisons)
+            if fell_back:
+                # rapidfuzz not installed, fall back to exact
+                subset_list = subset if subset else None
+                if subset_list:
+                    df2 = df.drop_duplicates(subset=subset_list, keep="first")
+                else:
+                    df2 = df.drop_duplicates(keep="first")
+                method = "exact"
+                warning_msg = "rapidfuzz not installed; falling back to exact deduplication"
+    else:
+        # Default: exact
+        subset = params.get("subset")
+        if subset:
+            df2 = df.drop_duplicates(subset=subset, keep="first")
+        else:
+            df2 = df.drop_duplicates(keep="first")
+
+    rows_after = len(df2)
+    rows_removed = rows_before - rows_after
+
+    out_path = Path(d["data_versions"]) / \
+        (Path(dataset_path).stem + "__deduplicate.csv")
+    output_dataset_path = write_csv(df2, out_path)
+
+    diff = diff_run(dataset_path, output_dataset_path,
+                    params={}, run_dir=run_dir)
+
+    change_summary: Dict[str, Any] = {
+        "method": method,
+        "threshold": params.get("threshold", 85) if params.get("method") == "fuzzy" else None,
+        "rows_before": rows_before,
+        "rows_removed": rows_removed,
+        "groups_merged": groups_merged,
+    }
+    if warning_msg:
+        change_summary["warning"] = warning_msg
+
+    return {
+        "output_dataset_path": output_dataset_path,
+        "diff_path": diff["diff_path"],
+        "change_summary": change_summary,
+    }

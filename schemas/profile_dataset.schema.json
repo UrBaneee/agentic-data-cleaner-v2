@@ -1,0 +1,210 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "ProfileDatasetReport",
+    "type": "object",
+    "required": [
+        "dataset_path",
+        "row_count",
+        "column_count",
+        "columns",
+        "issues_detected",
+        "generated_at"
+    ],
+    "properties": {
+        "dataset_path": {
+            "type": "string"
+        },
+        "row_count": {
+            "type": "integer",
+            "minimum": 0
+        },
+        "column_count": {
+            "type": "integer",
+            "minimum": 0
+        },
+        "generated_at": {
+            "type": "string"
+        },
+        "issues_detected": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            }
+        },
+        "columns": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": [
+                    "name",
+                    "inferred_type",
+                    "null_ratio",
+                    "unique_ratio"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "inferred_type": {
+                        "type": "string",
+                        "enum": [
+                            "string",
+                            "integer",
+                            "float",
+                            "boolean",
+                            "datetime",
+                            "categorical",
+                            "id",
+                            "unknown"
+                        ]
+                    },
+                    "null_ratio": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                    },
+                    "unique_ratio": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                    },
+                    "example_values": {
+                        "type": "array",
+                        "items": {}
+                    },
+                    "value_counts_top": {
+                        "description": "Top categories for categorical-like columns",
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "value",
+                                "count"
+                            ],
+                            "properties": {
+                                "value": {},
+                                "count": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                }
+                            }
+                        }
+                    },
+                    "outliers": {
+                        "description": "Outlier stats for numeric columns (if applicable)",
+                        "type": "object",
+                        "required": [
+                            "method",
+                            "outlier_ratio",
+                            "outlier_count"
+                        ],
+                        "properties": {
+                            "method": {
+                                "type": "string",
+                                "enum": [
+                                    "iqr",
+                                    "zscore",
+                                    "mad"
+                                ]
+                            },
+                            "outlier_ratio": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                            },
+                            "outlier_count": {
+                                "type": "integer",
+                                "minimum": 0
+                            },
+                            "thresholds": {
+                                "type": "object",
+                                "properties": {
+                                    "lower": {
+                                        "type": "number"
+                                    },
+                                    "upper": {
+                                        "type": "number"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "additionalProperties": true
+            }
+        },
+        "duplicates": {
+            "description": "Duplicate evidence to support dedup confidence as continuous mapping",
+            "type": "object",
+            "required": [
+                "method",
+                "duplicate_row_count",
+                "duplicate_row_ratio"
+            ],
+            "properties": {
+                "method": {
+                    "type": "string",
+                    "enum": [
+                        "exact_row",
+                        "key_based",
+                        "fuzzy"
+                    ]
+                },
+                "key_columns": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "duplicate_row_count": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "duplicate_row_ratio": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                },
+                "sample_duplicate_groups": {
+                    "description": "Optional, for explainability",
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "group_size": {
+                                "type": "integer",
+                                "minimum": 2
+                            },
+                            "example_row_indices": {
+                                "type": "array",
+                                "items": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                }
+                            }
+                        },
+                        "additionalProperties": true
+                    }
+                }
+            },
+            "additionalProperties": true
+        },
+        "outliers": {
+            "description": "Optional global outlier summary (can be derived from columns[].outliers)",
+            "type": "object",
+            "properties": {
+                "outlier_row_ratio": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                },
+                "outlier_row_count": {
+                    "type": "integer",
+                    "minimum": 0
+                }
+            },
+            "additionalProperties": true
+        }
+    },
+    "additionalProperties": true
+}

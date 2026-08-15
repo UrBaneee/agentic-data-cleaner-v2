@@ -1,0 +1,263 @@
+# agent/contracts/plan.py
+
+from __future__ import annotations
+
+import re
+from typing import TypedDict, List, Dict, Any, Optional, Set
+
+
+# =========================================================
+# Intent Contract
+# =========================================================
+
+class Intent(TypedDict):
+    """
+    Minimal intent structure used by planner/executor.
+    (You can expand this later if needed.)
+    """
+    dataset_path: str
+    detected_issues: List[str]
+
+
+# =========================================================
+# Plan / Step Contract (planner -> executor)
+# =========================================================
+
+class StepInputs(TypedDict):
+    dataset_ref: str  # e.g. "current" | "v0_raw" | "v1" ...
+
+
+class StepEffects(TypedDict):
+    """
+    Keep these REQUIRED to avoid ambiguity.
+    Executor can rely on them.
+    """
+    produces_new_dataset_version: bool
+    produces_diff: bool
+
+
+class PlanStep(TypedDict):
+    step_id: str
+    mcp_tool: str
+    inputs: StepInputs
+    params: Dict[str, Any]
+    effects: StepEffects
+    guards: Dict[str, Any]
+
+
+class Plan(TypedDict):
+    """
+    Minimal plan contract that executor relies on.
+    Note: Your plan dict may contain extra keys (plan_id, artifacts...),
+    TypedDict won't block that at runtime; this is a contract for devs/IDE.
+    """
+    intent: Intent
+    steps: List[PlanStep]
+
+
+# =========================================================
+# Tool / Ref Allow-lists (contract-level)
+# =========================================================
+
+# These are "planner semantic tool names".
+# MCPClient can still alias them internally.
+AVAILABLE_TOOLS: Set[str] = {
+    # profiling
+    "profile_dataset",
+    "profiling",  # allow alias if it appears
+
+    # cleaning
+    "normalize_schema",
+    "handle_missing",
+    "normalize_dates",
+    "deduplicate",
+    "remove_duplicates",  # allow common alias
+    "handle_outliers",
+    "clean_strings",
+    "coerce_types",
+
+    # optional extensions (keep if you have them)
+    "validate_data",
+    "extract_patterns",
+    "compute_metrics",
+    "generate_report",
+}
+
+# Default planner confidence gates. Shared by every planner entry point
+# (agent/runner.py::run_two_stage and mcp_server/mcp_app.py::get_cleaning_plan)
+# so the two never drift apart.
+DEFAULT_GLOBAL_CONSTRAINTS: Dict[str, Any] = {
+    "min_confidence_to_execute": 0.70,
+    "min_confidence_by_tool": {
+        "extract_patterns": 0.20,
+        "compute_metrics": 0.20,
+        "generate_report": 0.20,
+        "handle_missing": 0.55,
+        "normalize_schema": 0.60,
+        "deduplicate": 0.75,
+        "handle_outliers": 0.60,
+    },
+}
+
+# These should match what RunState.resolve_dataset_path can handle.
+# Kept as documentation reference; runtime validation uses the regex below.
+VALID_DATASET_REFS: Set[str] = {
+    "current",
+    "initial",
+    "raw",
+    "v0",
+    "v0_raw",
+    "v1",
+    "v2",
+    "v3",
+    "v4",
+    "v5",
+    "v6",
+    "v7",
+}
+
+# Regex pattern accepts any valid dataset ref including dynamic versions (v4, v5, ...).
+VALID_DATASET_REF_PATTERN = re.compile(r"^(current|initial|raw|v\d+|v\d+_raw)$")
+
+
+# =========================================================
+# Runtime Validation (fail fast)
+# =========================================================
+
+def validate_plan(plan: Dict[str, Any]) -> None:
+    """
+    Runtime validation for a plan dict.
+    Raise ValueError early with precise messages.
+    """
+
+    # ---- top-level ----
+    if not isinstance(plan, dict):
+        raise ValueError("Plan must be a dict")
+
+    if "intent" not in plan:
+        raise ValueError("Plan missing top-level field: 'intent'")
+
+    if "steps" not in plan:
+        raise ValueError("Plan missing top-level field: 'steps'")
+
+    if not isinstance(plan["steps"], list):
+        raise ValueError("Plan field 'steps' must be a list")
+
+    # ---- intent ----
+    intent = plan["intent"]
+    if not isinstance(intent, dict):
+        raise ValueError("Plan field 'intent' must be a dict")
+
+    if "dataset_path" not in intent:
+        raise ValueError("Intent missing field: 'dataset_path'")
+    if not isinstance(intent["dataset_path"], str):
+        raise ValueError("Intent field 'dataset_path' must be a string")
+
+    if "detected_issues" not in intent:
+        raise ValueError("Intent missing field: 'detected_issues'")
+    if not isinstance(intent["detected_issues"], list):
+        raise ValueError("Intent field 'detected_issues' must be a list")
+
+    # ---- steps ----
+    step_ids: Set[str] = set()
+
+    for i, step in enumerate(plan["steps"]):
+        if not isinstance(step, dict):
+            raise ValueError(f"Step[{i}] must be a dict")
+
+        # required fields
+        for field in ("step_id", "mcp_tool", "inputs", "params", "effects", "guards"):
+            if field not in step:
+                raise ValueError(f"Step[{i}] missing field: '{field}'")
+
+        # step_id
+        step_id = step["step_id"]
+        if not isinstance(step_id, str) or not step_id.strip():
+            raise ValueError(f"Step[{i}].step_id must be a non-empty string")
+        if step_id in step_ids:
+            raise ValueError(f"Duplicate step_id detected: '{step_id}'")
+        step_ids.add(step_id)
+
+        # mcp_tool
+        tool = step["mcp_tool"]
+        if not isinstance(tool, str) or not tool.strip():
+            raise ValueError(f"Step[{i}].mcp_tool must be a non-empty string")
+        if tool not in AVAILABLE_TOOLS:
+            raise ValueError(
+                f"Step[{i}] uses unknown mcp_tool '{tool}'. "
+                f"Allowed: {sorted(AVAILABLE_TOOLS)}"
+            )
+
+        # inputs
+        inputs = step["inputs"]
+        if not isinstance(inputs, dict):
+            raise ValueError(f"Step[{i}].inputs must be a dict")
+
+        if "dataset_ref" not in inputs:
+            raise ValueError(f"Step[{i}].inputs missing field: 'dataset_ref'")
+        dataset_ref = inputs["dataset_ref"]
+        if not isinstance(dataset_ref, str) or not dataset_ref.strip():
+            raise ValueError(
+                f"Step[{i}].inputs.dataset_ref must be a non-empty string")
+        if not VALID_DATASET_REF_PATTERN.match(dataset_ref):
+            raise ValueError(
+                f"Step[{i}] has invalid dataset_ref '{dataset_ref}'. "
+                f"Must match pattern: current|initial|raw|v<N>|v<N>_raw"
+            )
+
+        # params
+        params = step["params"]
+        if not isinstance(params, dict):
+            raise ValueError(f"Step[{i}].params must be a dict")
+
+        # effects (required booleans)
+        effects = step["effects"]
+        if not isinstance(effects, dict):
+            raise ValueError(f"Step[{i}].effects must be a dict")
+
+        for ef in ("produces_new_dataset_version", "produces_diff"):
+            if ef not in effects:
+                raise ValueError(f"Step[{i}].effects missing field: '{ef}'")
+            if not isinstance(effects[ef], bool):
+                raise ValueError(f"Step[{i}].effects.{ef} must be a bool")
+
+        # guards
+        guards = step["guards"]
+        if not isinstance(guards, dict):
+            raise ValueError(f"Step[{i}].guards must be a dict")
+
+
+def example_plan() -> Plan:
+    """
+    A minimal example plan that conforms to this contract.
+    """
+    return {
+        "intent": {
+            "dataset_path": "demo_data/crm_export_dirty.csv",
+            "detected_issues": ["missing_values", "schema_inconsistency"],
+        },
+        "steps": [
+            {
+                "step_id": "profile",
+                "mcp_tool": "profile_dataset",
+                "inputs": {"dataset_ref": "current"},
+                "params": {},
+                "effects": {
+                    "produces_new_dataset_version": False,
+                    "produces_diff": False,
+                },
+                "guards": {},
+            },
+            {
+                "step_id": "normalize_schema",
+                "mcp_tool": "normalize_schema",
+                "inputs": {"dataset_ref": "current"},
+                "params": {},
+                "effects": {
+                    "produces_new_dataset_version": True,
+                    "produces_diff": True,
+                },
+                "guards": {},
+            },
+        ],
+    }

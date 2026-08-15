@@ -1,0 +1,385 @@
+
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://example.com/schemas/run_log.schema.json",
+    "title": "CleaningRunLog",
+    "type": "object",
+    "required": [
+        "run_id",
+        "plan_id",
+        "started_at",
+        "status",
+        "environment",
+        "dataset_lineage",
+        "step_logs",
+        "summary"
+    ],
+    "properties": {
+        "run_id": {
+            "type": "string",
+            "description": "Unique execution identifier, e.g. run_2026_01_02_001"
+        },
+        "plan_id": {
+            "type": "string",
+            "description": "Reference to the cleaning plan used for this run"
+        },
+        "started_at": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "finished_at": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time"
+        },
+        "status": {
+            "type": "string",
+            "enum": [
+                "running",
+                "completed",
+                "failed",
+                "rolled_back",
+                "partially_completed"
+            ]
+        },
+        "environment": {
+            "$ref": "#/$defs/Environment"
+        },
+        "dataset_lineage": {
+            "$ref": "#/$defs/DatasetLineage"
+        },
+        "step_logs": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+                "$ref": "#/$defs/StepLog"
+            }
+        },
+        "summary": {
+            "$ref": "#/$defs/RunSummary"
+        },
+        "notes": {
+            "type": [
+                "string",
+                "null"
+            ]
+        }
+    },
+    "additionalProperties": false,
+    "$defs": {
+        "Environment": {
+            "type": "object",
+            "required": [
+                "agent_version",
+                "mcp_server_version",
+                "python_version"
+            ],
+            "properties": {
+                "agent_version": {
+                    "type": "string"
+                },
+                "mcp_server_version": {
+                    "type": "string"
+                },
+                "python_version": {
+                    "type": "string"
+                },
+                "os": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "library_versions": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "DatasetLineage": {
+            "type": "object",
+            "required": [
+                "initial_dataset",
+                "versions"
+            ],
+            "properties": {
+                "initial_dataset": {
+                    "type": "object",
+                    "required": [
+                        "dataset_ref",
+                        "path",
+                        "hash"
+                    ],
+                    "properties": {
+                        "dataset_ref": {
+                            "type": "string"
+                        },
+                        "path": {
+                            "type": "string"
+                        },
+                        "hash": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "versions": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "dataset_ref",
+                            "produced_by_step",
+                            "path",
+                            "hash"
+                        ],
+                        "properties": {
+                            "dataset_ref": {
+                                "type": "string"
+                            },
+                            "produced_by_step": {
+                                "type": "string"
+                            },
+                            "path": {
+                                "type": "string"
+                            },
+                            "hash": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "StepLog": {
+            "type": "object",
+            "required": [
+                "step_id",
+                "skill_name",
+                "mcp_tool",
+                "status",
+                "started_at",
+                "finished_at",
+                "inputs",
+                "params",
+                "outputs",
+                "artifacts",
+                "metrics"
+            ],
+            "properties": {
+                "step_id": {
+                    "type": "string"
+                },
+                "skill_name": {
+                    "type": "string"
+                },
+                "mcp_tool": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "success",
+                        "failed",
+                        "skipped",
+                        "rolled_back"
+                    ]
+                },
+                "started_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "finished_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "inputs": {
+                    "type": "object",
+                    "description": "Resolved inputs at execution time (dataset_ref, prior outputs).",
+                    "additionalProperties": true
+                },
+                "params": {
+                    "type": "object",
+                    "description": "Actual parameters passed to the MCP tool.",
+                    "additionalProperties": true
+                },
+                "outputs": {
+                    "type": "object",
+                    "description": "Structured outputs returned by the MCP tool.",
+                    "additionalProperties": true
+                },
+                "artifacts": {
+                    "$ref": "#/$defs/StepArtifacts"
+                },
+                "metrics": {
+                    "$ref": "#/$defs/StepMetrics"
+                },
+                "error": {
+                    "$ref": "#/$defs/StepError"
+                }
+            },
+            "additionalProperties": false
+        },
+        "StepArtifacts": {
+            "type": "object",
+            "properties": {
+                "input_dataset_ref": {
+                    "type": "string"
+                },
+                "output_dataset_ref": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "input_dataset_path": {
+                    "type": "string"
+                },
+                "output_dataset_path": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "diff_path": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "log_path": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "additionalProperties": false
+        },
+        "StepMetrics": {
+            "type": "object",
+            "properties": {
+                "rows_before": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ]
+                },
+                "rows_after": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ]
+                },
+                "row_change_ratio": {
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "null_ratio_before": {
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "null_ratio_after": {
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "execution_time_ms": {
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                }
+            },
+            "additionalProperties": false
+        },
+        "StepError": {
+            "type": "object",
+            "required": [
+                "error_type",
+                "message"
+            ],
+            "properties": {
+                "error_type": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "stacktrace": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "retry_attempted": {
+                    "type": "boolean",
+                    "default": false
+                }
+            },
+            "additionalProperties": false
+        },
+        "RunSummary": {
+            "type": "object",
+            "required": [
+                "total_steps",
+                "successful_steps",
+                "failed_steps",
+                "final_status"
+            ],
+            "properties": {
+                "total_steps": {
+                    "type": "integer"
+                },
+                "successful_steps": {
+                    "type": "integer"
+                },
+                "failed_steps": {
+                    "type": "integer"
+                },
+                "rolled_back_steps": {
+                    "type": "integer",
+                    "default": 0
+                },
+                "final_status": {
+                    "type": "string",
+                    "enum": [
+                        "completed",
+                        "failed",
+                        "rolled_back",
+                        "partially_completed"
+                    ]
+                },
+                "total_execution_time_ms": {
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "final_dataset_ref": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "final_dataset_path": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "additionalProperties": false
+        }
+    }
+}

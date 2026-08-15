@@ -1,0 +1,28 @@
+# pattern_extraction.yaml
+# TODO: Define skill configuration
+skill_name: Dirty Pattern Extraction
+description: |
+  Extract recurring dirty data patterns for reuse in future cleaning runs.
+
+when_to_use:
+  - After profiling
+  - After multiple cleaning runs
+
+inputs:
+  - profiling_report
+  - historical_patterns
+
+outputs:
+  - detected_patterns
+  - pattern_tags
+
+decision_signals:
+  - repeated_schema_anomalies
+  - common_null_patterns
+
+risks:
+  - Pattern overgeneralization
+
+reversibility: not_applicable
+
+mcp_tool: extract_patterns

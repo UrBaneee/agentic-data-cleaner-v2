@@ -1,0 +1,58 @@
+# type_coercion.yaml
+skill_name: Type Coercion
+description: |
+  Coerce object/string columns that contain numeric or date-like values
+  into their correct types. Numeric columns are converted via pd.to_numeric;
+  date columns are converted to ISO 8601 date strings (YYYY-MM-DD).
+  Failed parses become NaN rather than crashing.
+
+when_to_use:
+  - Profiling detects object columns with looks_numeric = true
+  - Profiling detects object columns with looks_date = true
+  - issues_detected includes "type_inconsistency" or "date_format_inconsistency"
+
+inputs:
+  - dataset_path
+  - profiling_report
+
+outputs:
+  - cleaned_dataset_path
+  - change_summary
+
+decision_signals:
+  - looks_numeric
+  - looks_date
+  - type_inconsistency
+  - date_format_inconsistency
+
+params_schema:
+  numeric_columns:
+    type: list[str]
+    description: |
+      Columns to coerce to numeric (float64). Failed parses become NaN.
+      The planner populates this from profiling columns where looks_numeric=True.
+    example: ["price", "age", "quantity"]
+  date_columns:
+    type: list[str]
+    description: |
+      Columns to coerce to ISO date strings (YYYY-MM-DD). Failed parses become NaN.
+      The planner populates this from profiling columns where looks_date=True.
+    example: ["order_date", "created_at"]
+  skip_columns:
+    type: list[str]
+    description: |
+      Columns to leave untouched. Takes priority over numeric_columns and date_columns.
+    example: ["id_code", "zip_code"]
+
+effects:
+  produces_new_dataset_version: true
+  produces_diff: true
+
+risks:
+  - Failed coercions produce NaN values which may propagate downstream
+  - Date parsing is locale-sensitive; ambiguous formats (e.g. 01/02/03) may be wrong
+
+reversibility: reversible_with_diff
+
+mcp_tool: coerce_types
+type: Transform

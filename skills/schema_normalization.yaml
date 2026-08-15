@@ -1,0 +1,30 @@
+# schema_normalization.yaml
+# TODO: Define skill configuration
+skill_name: Schema Normalization
+description: |
+  Standardize column names and data types to create a consistent and predictable schema.
+
+when_to_use:
+  - Column names are inconsistent or contain special characters
+  - Data types are inferred incorrectly
+  - Dataset originates from external exports (CRM, survey tools)
+
+inputs:
+  - dataset_path
+  - profiling_report
+
+outputs:
+  - normalized_dataset_path
+  - schema_change_summary
+
+decision_signals:
+  - inconsistent_column_naming
+  - string_encoded_numbers
+  - inconsistent_datetime_formats
+
+risks:
+  - Incorrect type casting may cause data loss
+
+reversibility: reversible_with_diff
+
+mcp_tool: normalize_schema

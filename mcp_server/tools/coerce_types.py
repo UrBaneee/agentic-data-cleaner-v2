@@ -1,0 +1,165 @@
+# mcp_server/tools/coerce_types.py
+from __future__ import annotations
+
+import logging
+import re
+from typing import Any, Dict, List
+from pathlib import Path
+import pandas as pd
+
+from ._utils import ensure_dirs, read_csv, write_csv
+from .generate_diff import run as diff_run
+
+logger = logging.getLogger(__name__)
+
+# Column-name keywords that indicate an identifier / formatted code.
+# Even if a planner passes these in numeric_columns we refuse to coerce them
+# because the conversion would silently destroy leading zeros or separators.
+_IDENTIFIER_NAME_KEYWORDS = frozenset({
+    "zip", "postal", "postcode", "post_code",
+    "phone", "mobile", "cell", "fax", "tel", "telephone",
+    "ssn", "sin", "ein", "tin", "vat",
+    "iban", "bic", "swift", "routing",
+    "barcode", "isbn", "upc", "ean",
+    "imei", "serial",
+    "account_no", "account_num", "acct_no", "acct_num",
+    "npi", "ndc",
+})
+
+
+def _is_identifier_column(col_name: str, series: pd.Series) -> bool:
+    """
+    Return True if this column looks like a formatted identifier code.
+
+    Checks:
+      1. Column name contains a known identifier keyword.
+      2. More than 10% of non-null values have leading zeros (zero-padded codes).
+    """
+    name_lower = col_name.lower()
+    if any(kw in name_lower for kw in _IDENTIFIER_NAME_KEYWORDS):
+        return True
+
+    # Leading-zero content check
+    str_vals = series.dropna().astype(str).head(50)
+    if len(str_vals) == 0:
+        return False
+    leading_zero_frac = float(
+        str_vals.apply(lambda v: bool(v.startswith("0") and re.match(r"^\d+$", v.strip())))
+        .mean()
+    )
+    return leading_zero_frac > 0.1
+
+"""
+Tool: coerce_types
+
+Coerces object/string columns to their correct numeric or date types.
+
+Params (all optional):
+  numeric_columns: list[str]  — columns to coerce via pd.to_numeric (failed → NaN)
+  date_columns:    list[str]  — columns to coerce via pd.to_datetime, stored as ISO date strings
+  skip_columns:    list[str]  — columns to leave untouched (takes priority)
+
+The planner passes numeric_columns and date_columns based on profiling signals
+(looks_numeric=True / looks_date=True). If both lists are empty, the tool is a no-op.
+
+Per-column stats returned:
+  {column, from_dtype, to_dtype, coerced_count, failed_count}
+"""
+
+
+def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, Any]:
+    d = ensure_dirs(run_dir)
+    df = read_csv(dataset_path)
+
+    numeric_columns: List[str] = list(params.get("numeric_columns", []))
+    date_columns: List[str] = list(params.get("date_columns", []))
+    skip_columns: set = set(params.get("skip_columns", []))
+
+    columns_coerced = []
+
+    # --- Coerce numeric columns ---
+    for col in numeric_columns:
+        if col not in df.columns:
+            continue
+        if col in skip_columns:
+            continue
+
+        # Safety guard: refuse to coerce identifier / formatted-code columns even
+        # if the planner asked for it.  Coercing a zip-code column like "01234"
+        # to float64 would silently produce 1234.0 — leading zeros destroyed.
+        if _is_identifier_column(col, df[col]):
+            logger.warning(
+                "coerce_types: skipping column %r — detected as identifier/code "
+                "(leading zeros or known keyword). Add to skip_columns to suppress.",
+                col,
+            )
+            continue
+
+        from_dtype = str(df[col].dtype)
+        original = df[col].copy()
+
+        coerced = pd.to_numeric(df[col], errors="coerce")
+        df[col] = coerced
+
+        non_null_before = original.notna().sum()
+        non_null_after = coerced.notna().sum()
+        # Values that were non-null before but became NaN after = failed coercions
+        failed_count = int(non_null_before - non_null_after)
+        # Values that were non-null before AND are non-null after = successfully coerced
+        coerced_count = int(non_null_after)
+
+        to_dtype = str(df[col].dtype)
+
+        columns_coerced.append({
+            "column": col,
+            "from_dtype": from_dtype,
+            "to_dtype": to_dtype,
+            "coerced_count": coerced_count,
+            "failed_count": failed_count,
+        })
+
+    # --- Coerce date columns ---
+    for col in date_columns:
+        if col not in df.columns:
+            continue
+        if col in skip_columns:
+            continue
+
+        from_dtype = str(df[col].dtype)
+        original = df[col].copy()
+
+        # Element-wise parsing so mixed formats (ISO, DD/MM/YYYY, long-form) all parse.
+        # pandas 2.x vectorised pd.to_datetime silently drops values whose format
+        # differs from the majority format inferred from the whole column.
+        parsed = df[col].apply(lambda v: pd.to_datetime(v, errors="coerce") if pd.notna(v) else pd.NaT)
+        # Store as ISO date strings; failed parses become NaN
+        df[col] = parsed.apply(lambda v: v.strftime("%Y-%m-%d") if pd.notna(v) else None)
+
+        non_null_before = original.notna().sum()
+        non_null_after = parsed.notna().sum()
+        failed_count = int(non_null_before - non_null_after)
+        coerced_count = int(non_null_after)
+
+        to_dtype = "object (ISO date string)"
+
+        columns_coerced.append({
+            "column": col,
+            "from_dtype": from_dtype,
+            "to_dtype": to_dtype,
+            "coerced_count": coerced_count,
+            "failed_count": failed_count,
+        })
+
+    # --- Write output ---
+    out_path = Path(d["data_versions"]) / (Path(dataset_path).stem + "__coerce_types.csv")
+    output_dataset_path = write_csv(df, out_path)
+
+    diff = diff_run(dataset_path, output_dataset_path, params={}, run_dir=run_dir)
+
+    return {
+        "output_dataset_path": output_dataset_path,
+        "diff_path": diff["diff_path"],
+        "change_summary": {
+            "columns_coerced": columns_coerced,
+        },
+    }

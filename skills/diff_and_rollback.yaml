@@ -1,0 +1,28 @@
+# diff_and_rollback.yaml
+# TODO: Define skill configuration
+skill_name: Diff and Rollback
+description: |
+  Track changes between dataset versions and enable rollback to previous states.
+
+when_to_use:
+  - After each mutating cleaning step
+  - When auditability is required
+
+inputs:
+  - before_dataset_path
+  - after_dataset_path
+
+outputs:
+  - diff_report
+  - rollback_reference
+
+decision_signals:
+  - significant_row_change
+  - schema_change_detected
+
+risks:
+  - Large datasets may generate large diffs
+
+reversibility: fully_reversible
+
+mcp_tool: generate_diff

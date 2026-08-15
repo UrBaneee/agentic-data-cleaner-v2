@@ -1,0 +1,30 @@
+# quality_metrics.yaml
+# TODO: Define skill configuration
+skill_name: Cleaning Quality Metrics
+description: |
+  Quantify the impact and quality of data cleaning decisions.
+
+when_to_use:
+  - At the end of a cleaning run
+  - For comparison across runs
+
+inputs:
+  - initial_profiling
+  - final_profiling
+  - diffs
+
+outputs:
+  - metrics_report
+
+metrics:
+  - data_loss_ratio
+  - schema_stability_score
+  - reversibility_score
+  - human_override_rate
+
+risks:
+  - Metrics may oversimplify data quality
+
+reversibility: not_applicable
+
+mcp_tool: compute_metrics
