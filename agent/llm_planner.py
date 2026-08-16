@@ -323,7 +323,7 @@ You MUST output a JSON object with this exact structure:
     ) -> str:
         """User prompt with the specific dataset context."""
 
-        truncated_report = self._truncate_profiling_report(profiling_report)
+        truncated_report = self._truncate_profiling_report(profiling_report, intent)
 
         feedback_section = ""
         if feedback:
@@ -405,19 +405,49 @@ Analyze the profiling report carefully, decide which cleaning steps are needed b
         self._skill_catalog_cache = "\n".join(catalog_parts)
         return self._skill_catalog_cache
 
+    _TRUNCATE_BUDGET = 50
+
     def _truncate_profiling_report(
-        self, report: Dict[str, Any]
+        self, report: Dict[str, Any], intent: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:
         """
         Truncate the profiling report to keep within token limits.
-        Keep summary stats, truncate per-column details to first 20 columns.
+
+        附录 U.8: relevance-first, not positional. When intent carries a
+        column_scope, every column named there survives truncation even if
+        it falls past the budget in file order (the old `columns[:50]` slice
+        silently hid column 51+ regardless of whether it was the one column
+        the analysis actually needed). Budget overflow from scope columns
+        alone is accepted — TB3's column_scope is meant to be small.
+        Without intent, behavior is unchanged: plain positional slice.
         """
         truncated = dict(report)
         columns = truncated.get("columns", [])
-        if len(columns) > 50:
-            truncated["columns"] = columns[:50]
+        if len(columns) <= self._TRUNCATE_BUDGET:
+            return truncated
+
+        scope_columns = set(
+            ((intent or {}).get("column_scope") or {}).get("columns") or []
+        )
+        if not scope_columns:
+            truncated["columns"] = columns[: self._TRUNCATE_BUDGET]
             truncated["_note"] = (
-                f"Truncated: showing 50 of {len(columns)} columns"
+                f"Truncated: showing {self._TRUNCATE_BUDGET} of {len(columns)} columns"
+            )
+            return truncated
+
+        scoped = [c for c in columns if c.get("name") in scope_columns]
+        remaining_budget = max(self._TRUNCATE_BUDGET - len(scoped), 0)
+        rest = [c for c in columns if c.get("name") not in scope_columns]
+        kept = scoped + rest[:remaining_budget]
+        omitted = len(columns) - len(kept)
+
+        truncated["columns"] = kept
+        if omitted > 0:
+            truncated["_note"] = (
+                f"Truncated: showing {len(kept)} of {len(columns)} columns "
+                f"({len(scoped)} kept for column_scope relevance, "
+                f"{omitted} omitted)"
             )
         return truncated
 

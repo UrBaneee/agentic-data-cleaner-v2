@@ -144,18 +144,25 @@ def _score_absolute(value: float, bad_threshold: float) -> float:
 
 
 # ---------------------------------------------------------------------------
-# TB0.5 v1 minimal cleaning control contract (quality_contract_version="1").
-# Frozen in ECOSYSTEM_INTEGRATION_PLAN.md Appendix B — do not change these
-# judgments under the same version string; bump the version instead (硬约束 7).
+# Quality control contract — TB0.5 v1 (Appendix B) extended to v2 (Appendix
+# U.4) for intent-aware, dual-scope judgments. Do not change judgments under
+# an existing version string; bump the version instead (硬约束 7).
 #
-# has_critical_issues (B.1) and validate_quality.passed (B.2) are defined as
-# complements on the SAME three structural dimensions (B.0), so the MAEDA
-# clean/re-profile loop is guaranteed to converge instead of spinning on a
-# dimension the trigger never looked at. Outliers are deliberately excluded:
-# without intent there is no way to tell a real revenue spike from a bad ID,
-# and outlier handling is lossy — that risk call belongs to TB4, not v1.
+# has_critical_issues / validate_quality.passed are complements on the SAME
+# structural dimensions (B.0), so the MAEDA clean/re-profile loop converges
+# instead of spinning on a dimension the trigger never looked at. v2 adds a
+# second "required" scope (the intent's column_scope) alongside the existing
+# "all" scope (U.4.1) — same three dimensions, same complement rule, just
+# evaluated twice. When intent is absent, required degenerates to all and
+# the result is byte-for-byte what v1 produced (U.4.2) — this equivalence
+# is load-bearing (see test_v2_equals_v1_when_intent_absent) and is why
+# quality_contract_version can jump "1"→"2" with no coexistence period.
+#
+# Outliers are deliberately excluded from both scopes: without intent there
+# is no way to tell a real revenue spike from a bad ID, and outlier handling
+# is lossy — that risk call lives in the U.5 risk tiers, not here.
 # ---------------------------------------------------------------------------
-_QUALITY_CONTRACT_VERSION = "1"
+_QUALITY_CONTRACT_VERSION = "2"
 _HCI_MISSING_THRESHOLD = 0.10   # mean null ratio > this → critical (== missing_score < 0.5)
 _HCI_DUP_THRESHOLD = 0.05       # duplicate row ratio > this → critical (== duplicate_score < 0.5)
 _HCI_SCHEMA_ISSUES = {"schema_inconsistency", "type_inconsistency"}
@@ -170,24 +177,122 @@ def _static_issues(profile: dict) -> list:
     return []
 
 
-def _mean_null_ratio(profile: dict) -> float:
-    null_ratios = [c.get("null_ratio", 0.0) for c in profile.get("columns", []) if isinstance(c, dict)]
+def _mean_null_ratio(profile: dict, scope_columns: Optional[list] = None) -> float:
+    """scope_columns=None means every column ('all' scope, and v1's only scope)."""
+    cols = profile.get("columns", [])
+    if scope_columns:
+        wanted = set(scope_columns)
+        cols = [c for c in cols if isinstance(c, dict) and c.get("name") in wanted]
+    null_ratios = [c.get("null_ratio", 0.0) for c in cols if isinstance(c, dict)]
     return sum(null_ratios) / len(null_ratios) if null_ratios else 0.0
 
 
 def _duplicate_row_ratio(profile: dict) -> float:
+    """Table-level metric — identical value feeds both scopes (U.4.1)."""
     return float(profile.get("duplicates", {}).get("duplicate_row_ratio", 0.0))
 
 
-def _has_critical_issues(profile: dict) -> bool:
-    """TB0.5 v1 trigger — see Appendix B.1. Structural only, no intent."""
-    if _mean_null_ratio(profile) > _HCI_MISSING_THRESHOLD:
-        return True
+def _structural_hit(profile: dict, scope_columns: Optional[list] = None) -> tuple[bool, list[str]]:
+    """The one judgment function B.1/U.4.1 require both scopes to share.
+
+    Returns (hit, dims) — dims lists which of missing/duplicate/schema fired.
+    scope_columns=None is the 'all' scope; this is also v1's entire contract.
+    """
+    dims = []
+    if _mean_null_ratio(profile, scope_columns) > _HCI_MISSING_THRESHOLD:
+        dims.append("missing")
     if _duplicate_row_ratio(profile) > _HCI_DUP_THRESHOLD:
-        return True
+        dims.append("duplicate")
     if any(issue in _HCI_SCHEMA_ISSUES for issue in _static_issues(profile)):
-        return True
-    return False
+        dims.append("schema")
+    return (len(dims) > 0, dims)
+
+
+def _has_critical_issues(profile: dict) -> bool:
+    """v1-shape entry point, kept for internal reuse and v1 test coverage.
+    Equivalent to the 'all' scope of _structural_hit — see U.4.2 equivalence."""
+    return _structural_hit(profile, None)[0]
+
+
+def _resolve_scope(intent: Optional[dict]) -> tuple[list[str], str]:
+    """(required_columns, resolution_status) per U.4.2. Missing/malformed
+    intent, or an intent with no column_scope.columns, both read as 'absent'
+    regardless of what analysis.resolution_status literally says — an
+    'absent' status with columns present (or vice versa) is a caller bug,
+    and degrading safely to v1 behavior is the only sane response to it."""
+    if not intent:
+        return [], "absent"
+    analysis = intent.get("analysis") or {}
+    status = analysis.get("resolution_status", "absent")
+    columns = list(((intent.get("column_scope") or {}).get("columns")) or [])
+    if not columns:
+        return [], "absent"
+    return columns, status
+
+
+def _scope_fingerprint(columns: list) -> str:
+    """U.3 frozen algorithm — sha256 of the sorted column list, first 16 hex
+    chars. Empty/absent scope hashes to a fixed constant, so 'nobody in this
+    round passed intent' is itself a verifiable, consistent fingerprint."""
+    payload = json.dumps(sorted(columns), ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+
+def _quality_v2(profile: dict, intent: Optional[dict]) -> dict:
+    """U.4: dual-scope has_critical_issues/passed + critical_basis.
+
+    Kept as one function (not duplicated between profile_dataset and
+    validate_quality) for the same reason B.0/U.4.1 insist on a single
+    judgment function: two independent implementations are two independent
+    chances to drift and reopen the space-they-space-differently loop bug
+    TB0.5 exists to prevent.
+    """
+    required_columns, resolution_status = _resolve_scope(intent)
+    all_hit, all_dims = _structural_hit(profile, None)
+
+    if not required_columns:
+        # absent scope degrades to 'all' — this is what makes v2 ≡ v1 (U.4.2)
+        required_hit, required_dims = all_hit, all_dims
+        scope_coverage = None
+    else:
+        required_hit, required_dims = _structural_hit(profile, required_columns)
+        analysis = (intent or {}).get("analysis") or {}
+        requested = len(analysis.get("resolved_columns") or []) + len(
+            analysis.get("unresolved_mentions") or []
+        )
+        scope_coverage = {
+            "requested": requested or len(required_columns),
+            "resolved": len(required_columns),
+            "status": resolution_status,
+        }
+
+    scope_hit = []
+    if all_hit:
+        scope_hit.append("all")
+    if required_hit:
+        scope_hit.append("required")
+
+    details = {}
+    if "missing" in all_dims:
+        details["all.missing.mean_null_ratio"] = round(_mean_null_ratio(profile, None), 6)
+    if "missing" in required_dims and required_columns:
+        details["required.missing.mean_null_ratio"] = round(
+            _mean_null_ratio(profile, required_columns), 6
+        )
+
+    critical_basis = {
+        "scope_hit": scope_hit,
+        "dimensions": {"all": all_dims, "required": required_dims},
+        "details": details,
+    }
+    if scope_coverage is not None:
+        critical_basis["scope_coverage"] = scope_coverage
+
+    return {
+        "has_critical_issues": all_hit or required_hit,
+        "critical_basis": critical_basis,
+        "scope_fingerprint": _scope_fingerprint(required_columns),
+    }
 
 
 def _error_response(error: Exception) -> dict:
@@ -205,12 +310,131 @@ def _ingest(dataset_path: str, run_dir: str) -> str:
     return ingest_dataset(dataset_path, output_dir=str(Path(run_dir) / "ingested"))
 
 
+# ---------------------------------------------------------------------------
+# U.5/U.6: risk tiers, escalation rules, lineage.
+#
+# The mapping table lives in cleaner (P.4.1, MAEDA confirmed in 附录 P.8) —
+# MAEDA only consumes risk_tier per step, it does not keep a second copy.
+#
+# Core rule from U.5: tiering decides "block or not"; disclosure is
+# orthogonal and mandatory for every lossy op regardless of tier. A step
+# that only trips rule 1 (target column is in the analysis' column_scope)
+# stays lossy_reversible and still executes — it just gets escalated_by
+# so MAEDA can point the caveat at that column (附录 U.7). Only rule 2
+# (impact over threshold) or rule 3 (coerce_types silent NaN growth) — or
+# the pre-existing confidence gate, rule 4 — push a step to high_risk and
+# block it. This is deliberate: the earlier draft made rule 1 alone block,
+# which meant the column an intent cares about most was the one most
+# likely to end up stuck in needs_review — see 附录 R.2 for the deadlock
+# that produced.
+# ---------------------------------------------------------------------------
+_SAFE_TOOLS = {"clean_strings", "normalize_schema", "normalize_dates"}
+_LOSSY_RECOVERABLE_TOOLS = {
+    "deduplicate", "remove_duplicates", "handle_outliers", "coerce_types", "handle_missing",
+}
+_IMPACT_ROWS_REMOVED_THRESHOLD = 0.10   # rule 2
+_IMPACT_CELLS_CHANGED_THRESHOLD = 0.20  # rule 2
+_COERCE_NAN_INCREASE_THRESHOLD = 0.05   # rule 3
+
+
+def _step_target_columns(tool: str, params: dict) -> Optional[list]:
+    """Best-effort 'which columns does this step touch', for rule 1.
+    None means whole-table (handle_missing/coerce_types with no explicit
+    column list touch every non-skipped column, so they always count as
+    hitting the scope if the scope is non-empty)."""
+    if tool == "handle_outliers":
+        cols = params.get("columns")
+        return list(cols) if cols else None
+    if tool in ("deduplicate", "remove_duplicates"):
+        subset = params.get("subset")
+        return list(subset) if subset else None
+    if tool == "coerce_types":
+        cols = params.get("numeric_columns")
+        return list(cols) if cols else None
+    return None
+
+
+def _risk_tier_for_step(
+    *,
+    tool: str,
+    params: dict,
+    diff: Optional[dict],
+    diff_path: Optional[str],
+    scope_columns: list,
+    confidence: Optional[float],
+    step_status: str,
+    skip_reason: Optional[str],
+) -> dict:
+    """U.5/U.6 — returns the lineage fields for one execution_plan step."""
+    lossy = tool in _LOSSY_RECOVERABLE_TOOLS
+    risk_tier = "lossy_reversible" if lossy else "safe"
+    escalated_by: list = []
+
+    changes = (diff or {}).get("changes") or {}
+    impact = {
+        "rows_removed": changes.get("rows_removed", 0),
+        "rows_modified": changes.get("rows_modified", 0),
+        "cells_changed": changes.get("cells_changed", 0),
+    }
+
+    if lossy:
+        target_cols = _step_target_columns(tool, params)
+        touches_scope = bool(scope_columns) and (
+            target_cols is None or bool(set(target_cols) & set(scope_columns))
+        )
+        if touches_scope:
+            escalated_by.append("scope_hit")  # disclosure only — does not block alone
+
+        row_count_before = ((diff or {}).get("row_count") or {}).get("before") or 0
+        col_count_before = ((diff or {}).get("col_count") or {}).get("before") or 0
+        rows_removed_ratio = (impact["rows_removed"] / row_count_before) if row_count_before else 0.0
+        total_cells = row_count_before * col_count_before
+        cells_changed_ratio = (impact["cells_changed"] / total_cells) if total_cells else 0.0
+        if (
+            rows_removed_ratio > _IMPACT_ROWS_REMOVED_THRESHOLD
+            or cells_changed_ratio > _IMPACT_CELLS_CHANGED_THRESHOLD
+        ):
+            escalated_by.append("impact_threshold")
+
+        if tool == "coerce_types":
+            mr = (diff or {}).get("missing_ratio_avg") or {}
+            nan_increase = float(mr.get("after", 0.0) or 0.0) - float(mr.get("before", 0.0) or 0.0)
+            if nan_increase > _COERCE_NAN_INCREASE_THRESHOLD:
+                escalated_by.append("nan_threshold")
+
+        # 规则 1 与规则 2 同时命中时按规则 2 拦下 (U.5) — rule 2/3 win, rule 1 alone never blocks.
+        if "impact_threshold" in escalated_by or "nan_threshold" in escalated_by:
+            risk_tier = "high_risk"
+
+    # Rule 4 — the confidence gate already ran upstream in agent/executor.py
+    # and produced a needs_review event; this just reflects that outcome
+    # into lineage. The step never executed, so impact stays all-zero.
+    if step_status == "skipped" and (skip_reason or "").startswith("Confidence gate"):
+        risk_tier = "high_risk"
+        escalated_by.append("confidence_gate")
+
+    return {
+        "risk_tier": risk_tier,
+        "escalated_by": escalated_by,
+        "lossy": lossy,
+        "reversible": lossy,  # every lossy tool here keeps prior version + diff
+        "rollback_ref": diff_path if lossy else None,
+        "impact": impact,
+        "confidence": confidence,
+    }
+
+
 # ===================================================================
 # MAEDA Tool 1: profile_dataset
 # ===================================================================
 
 @mcp.tool()
-async def profile_dataset(dataset_path: str, run_id: str = "", artifact_root: str = "") -> dict:
+async def profile_dataset(
+    dataset_path: str,
+    run_id: str = "",
+    artifact_root: str = "",
+    intent: Optional[dict] = None,
+) -> dict:
     """Profile a dataset and detect data quality issues.
 
     Analyzes a dataset file and returns per-column statistics and
@@ -224,6 +448,9 @@ async def profile_dataset(dataset_path: str, run_id: str = "", artifact_root: st
             if empty.
         artifact_root: Optional root directory run_id resolves under. Ignored
             if run_id is empty.
+        intent: Optional TB3 intent payload (附录 U.2). When present its
+            column_scope drives the 'required' scope in has_critical_issues
+            (附录 U.4). Absent/None → identical to v1 behavior.
 
     Returns:
         row_count: Number of rows.
@@ -232,6 +459,13 @@ async def profile_dataset(dataset_path: str, run_id: str = "", artifact_root: st
         quality_issues: List of detected issue strings.
         duplicates: Duplicate row statistics.
         outliers: Outlier row statistics.
+        has_critical_issues: True if either the 'all' or 'required' scope
+            (附录 U.4.1) trips the structural judgment.
+        critical_basis: which scope(s)/dimension(s) fired (附录 U.4.3).
+        scope_fingerprint: hash of the intent's column_scope.columns
+            (附录 U.3) — MAEDA must compare this across every call in the
+            same cleaning round, including re-profile.
+        quality_contract_version: "2".
     """
     try:
         from mcp_server.tools.profiling import run as profiling_run
@@ -266,6 +500,8 @@ async def profile_dataset(dataset_path: str, run_id: str = "", artifact_root: st
         else:
             quality_issues = []
 
+        quality = _quality_v2(profile, intent)
+
         return {
             "row_count": profile.get("row_count", 0),
             "column_count": profile.get("column_count", 0),
@@ -274,7 +510,9 @@ async def profile_dataset(dataset_path: str, run_id: str = "", artifact_root: st
             "duplicates": profile.get("duplicates", {}),
             "outliers": profile.get("outliers", {}),
             "report_path": result.get("report_path", ""),
-            "has_critical_issues": _has_critical_issues(profile),
+            "has_critical_issues": quality["has_critical_issues"],
+            "critical_basis": quality["critical_basis"],
+            "scope_fingerprint": quality["scope_fingerprint"],
             "quality_contract_version": _QUALITY_CONTRACT_VERSION,
         }
 
@@ -417,6 +655,7 @@ async def clean_dataset(
     max_rounds: int = 1,
     run_id: str = "",
     artifact_root: str = "",
+    intent: Optional[dict] = None,
 ) -> dict:
     """Run the full cleaning pipeline on a dataset.
 
@@ -435,6 +674,11 @@ async def clean_dataset(
             run_id just lets the caller predict/reuse the artifact location.
             Auto-generated if empty.
         artifact_root: Optional root directory run_id resolves under.
+        intent: Optional TB3 intent payload (附录 U.2), same one MAEDA
+            passed to profile_dataset this round — must match (附录 U.3,
+            scope_fingerprint). Drives U.5's risk-tier column_scope check
+            and (rule planner only, see 附录 R.4) is currently unused by
+            the two intent stubs in agent/planner.py.
 
     Returns:
         cleaned_path: Absolute path to the cleaned CSV file.
@@ -448,6 +692,9 @@ async def clean_dataset(
         input_sha256/output_sha256/output_bytes: self-computed content
             hashes so a caller can detect a no-op round without re-reading
             both files itself.
+        scope_fingerprint: hash of intent's column_scope.columns (附录
+            U.3) — must match the fingerprint from this round's
+            profile_dataset/validate_quality calls, including re-profile.
     """
     try:
         from agent.runner import run_two_stage
@@ -462,6 +709,7 @@ async def clean_dataset(
                 return _error_response(ValueError(f"plan must be valid JSON: {exc}"))
 
         run_root = _resolve_run_dir("mcp", run_id, artifact_root)
+        scope_columns = _resolve_scope(intent)[0]
 
         summary = run_two_stage(
             dataset_path=dataset_path,
@@ -469,6 +717,7 @@ async def clean_dataset(
             planner_mode=planner_mode,
             max_rounds=max_rounds,
             preset_plan=preset_plan,
+            intent=intent,
         )
 
         cleaned_path = summary.get("final_dataset_path", "")
@@ -521,6 +770,13 @@ async def clean_dataset(
             "normalize_dates", "deduplicate", "handle_outliers",
         }
         executed_steps = []
+        # step_id -> {"status", "skip_reason"}: feeds U.5 rule 4 (confidence
+        # gate) below. step_id -> diff_path/diff content: feeds U.5/U.6's
+        # impact numbers and rollback_ref. Populated from the same run_log
+        # read as executed_steps, so one parse serves both.
+        step_status_by_id: dict = {}
+        diff_path_by_step: dict = {}
+        diff_by_step: dict = {}
         try:
             if manifest_path and Path(manifest_path).exists():
                 manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
@@ -538,9 +794,22 @@ async def clean_dataset(
                         if sid and tool:
                             step_id_to_tool[sid] = tool
 
+                    for d in run_log.get("diffs", []):
+                        sid = d.get("step_id", "")
+                        dp = d.get("diff_path", "")
+                        if not sid or not dp:
+                            continue
+                        diff_path_by_step[sid] = dp
+                        try:
+                            diff_by_step[sid] = json.loads(Path(dp).read_text(encoding="utf-8"))
+                        except Exception:
+                            pass
+
                     for step in run_log.get("steps", []):
                         step_id = step.get("step_id", "")
                         status = step.get("status", "")
+                        skip_reason = step.get("skip_reason")
+                        step_status_by_id[step_id] = {"status": status, "skip_reason": skip_reason}
 
                         # Resolve operation name: prefer plan map, fall back to
                         # stripping the "step_" prefix from step_id
@@ -564,7 +833,6 @@ async def clean_dataset(
                                 "operation": operation,
                                 "status": "skipped",
                             }
-                            skip_reason = step.get("skip_reason")
                             if skip_reason:
                                 entry["reason"] = skip_reason
                             executed_steps.append(entry)
@@ -582,22 +850,41 @@ async def clean_dataset(
         # MUTATING_TOOLS -- it's meant as the full audit trail of what was
         # planned, profiling/report steps included. ---
         plan2 = summary.get("plan2") or {}
+        execution_plan_steps = []
+        for step in plan2.get("steps", []):
+            sid = step.get("step_id")
+            tool = step.get("mcp_tool")
+            decision = step.get("decision") or {}
+            confidence = decision.get("confidence")
+            status_info = step_status_by_id.get(sid, {})
+
+            lineage = _risk_tier_for_step(
+                tool=tool,
+                params=step.get("params") or {},
+                diff=diff_by_step.get(sid),
+                diff_path=diff_path_by_step.get(sid),
+                scope_columns=scope_columns,
+                confidence=confidence,
+                step_status=status_info.get("status", ""),
+                skip_reason=status_info.get("skip_reason"),
+            )
+
+            execution_plan_steps.append({
+                "step_id": sid,
+                "mcp_tool": tool,
+                "rationale": decision.get("why"),
+                "risk_level": decision.get("risk_level"),
+                "confidence": confidence,
+                "mutates_dataset": (step.get("effects") or {}).get("mutates_dataset", False),
+                **lineage,
+            })
+
         execution_plan = {
             "plan_id": plan2.get("plan_id"),
             "planner_mode_requested": summary.get("planner_mode_requested", planner_mode),
             "planner_mode_used": summary.get("planner_mode_used"),
             "planner_fallback_reason": summary.get("planner_fallback_reason"),
-            "steps": [
-                {
-                    "step_id": step.get("step_id"),
-                    "mcp_tool": step.get("mcp_tool"),
-                    "rationale": (step.get("decision") or {}).get("why"),
-                    "risk_level": (step.get("decision") or {}).get("risk_level"),
-                    "confidence": (step.get("decision") or {}).get("confidence"),
-                    "mutates_dataset": (step.get("effects") or {}).get("mutates_dataset", False),
-                }
-                for step in plan2.get("steps", [])
-            ],
+            "steps": execution_plan_steps,
         }
 
         return {
@@ -614,6 +901,7 @@ async def clean_dataset(
             "input_sha256": input_sha256,
             "output_sha256": output_sha256,
             "output_bytes": output_bytes,
+            "scope_fingerprint": _scope_fingerprint(scope_columns),
         }
 
     except Exception as e:
@@ -626,7 +914,12 @@ async def clean_dataset(
 # ===================================================================
 
 @mcp.tool()
-async def validate_quality(dataset_path: str, run_id: str = "", artifact_root: str = "") -> dict:
+async def validate_quality(
+    dataset_path: str,
+    run_id: str = "",
+    artifact_root: str = "",
+    intent: Optional[dict] = None,
+) -> dict:
     """Validate data quality of a dataset and return a quality score.
 
     Profiles the dataset, computes quality metrics (missing ratio,
@@ -638,16 +931,21 @@ async def validate_quality(dataset_path: str, run_id: str = "", artifact_root: s
         run_id: Optional caller-supplied run identifier (定案 #16) — safe
             slug only, no path separators. Auto-generated if empty.
         artifact_root: Optional root directory run_id resolves under.
+        intent: Optional TB3 intent payload (附录 U.2), same contract as
+            profile_dataset. MAEDA must pass the SAME intent it used for
+            profile_dataset/clean_dataset this round — see scope_fingerprint.
 
     Returns:
-        passed: True iff none of the TB0.5 v1 structural criteria (mean
-            null ratio, duplicate ratio, schema/type issues — see
-            has_critical_issues) are met. Complements profile_dataset's
-            has_critical_issues on the same dimensions (Appendix B.0/B.2).
+        passed: True iff neither the 'all' nor 'required' scope (附录
+            U.4.1) trips the structural judgment on the current file.
+            Complements has_critical_issues on the same dimensions
+            (Appendix B.0, extended by U.4.1).
         score: Overall quality score (0.0 to 1.0), diagnostic only —
-            no longer gates passed.
+            does not gate passed.
         issues: List of remaining quality issue descriptions.
-        quality_contract_version: "1".
+        critical_basis: which scope(s)/dimension(s) still fire (附录 U.4.3).
+        scope_fingerprint: hash of intent's column_scope.columns (附录 U.3).
+        quality_contract_version: "2".
     """
     try:
         from mcp_server.tools.profiling import run as profiling_run
@@ -686,7 +984,8 @@ async def validate_quality(dataset_path: str, run_id: str = "", artifact_root: s
         schema_score = max(schema_score, 0.0)
 
         overall = round((missing_score + dup_score + outlier_score + schema_score) / 4, 4)
-        passed = not _has_critical_issues(profile)
+        quality = _quality_v2(profile, intent)
+        passed = not quality["has_critical_issues"]
 
         # --- Build issues list ---
         issues = []
@@ -705,6 +1004,8 @@ async def validate_quality(dataset_path: str, run_id: str = "", artifact_root: s
             "passed": passed,
             "score": overall,
             "issues": issues,
+            "critical_basis": quality["critical_basis"],
+            "scope_fingerprint": quality["scope_fingerprint"],
             "quality_contract_version": _QUALITY_CONTRACT_VERSION,
             "details": {
                 "missing_score": round(missing_score, 4),
@@ -776,7 +1077,7 @@ async def health() -> dict:
     Returns:
         status: "ok" if the process is up and able to answer at all.
         quality_contract_version: matches profile_dataset/validate_quality's
-            quality_contract_version field (附录 B).
+            quality_contract_version field ("2", 附录 U.0).
         planner_modes_available: subset of ["rule", "llm"] actually usable
             right now — "llm" only appears if litellm is installed AND a
             matching API key is present.

@@ -33,12 +33,16 @@ def _build_changes(before_path: str, after_path: str) -> Optional[Dict[str, Any]
 
     columns_with_changes: List[Dict[str, Any]] = []
     total_cells_changed = 0
+    any_col_changed = None  # union across ALL common cols, not just the
+                             # capped-at-10 columns_with_changes list below —
+                             # needed for U.6's rows_modified (附录 U)
 
     for col in common_cols:
         b_col = before_aligned[col].astype(str)
         a_col = after_aligned[col].astype(str)
 
         changed_mask = b_col != a_col
+        any_col_changed = changed_mask if any_col_changed is None else (any_col_changed | changed_mask)
         changed_count = int(changed_mask.sum())
         if changed_count == 0:
             continue
@@ -66,9 +70,12 @@ def _build_changes(before_path: str, after_path: str) -> Optional[Dict[str, Any]
     columns_with_changes.sort(key=lambda x: x["cells_changed"], reverse=True)
     columns_with_changes = columns_with_changes[:_MAX_COLUMNS_WITH_CHANGES]
 
+    rows_modified = int(any_col_changed.sum()) if any_col_changed is not None else 0
+
     return {
         "rows_added": rows_added,
         "rows_removed": rows_removed,
+        "rows_modified": rows_modified,
         "cells_changed": total_cells_changed,
         "columns_with_changes": columns_with_changes,
     }

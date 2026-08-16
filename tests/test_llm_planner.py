@@ -464,6 +464,42 @@ class TestTruncation:
         assert len(truncated["columns"]) == 1
         assert "_note" not in truncated
 
+    def test_scope_columns_survive_truncation_past_budget(self, skill_registry):
+        """附录 U.8: a column named in intent.column_scope must survive
+        even if it falls past the positional budget — this is the whole
+        point of the relevance-first rewrite (was a silent drop before)."""
+        mock_llm = MagicMock()
+        planner = LLMPlanner(skill_registry, llm_provider=mock_llm)
+
+        report = {
+            "row_count": 1000,
+            "columns": [{"name": f"col_{i}", "null_ratio": 0.0} for i in range(80)] + [
+                {"name": "revenue", "null_ratio": 0.4}
+            ],  # revenue is column 81 — past the old columns[:50] cutoff
+        }
+        intent = {"column_scope": {"columns": ["revenue"]}}
+        truncated = planner._truncate_profiling_report(report, intent)
+        names = [c["name"] for c in truncated["columns"]]
+        assert "revenue" in names
+        assert len(truncated["columns"]) == 50
+        assert "_note" in truncated
+
+    def test_no_intent_keeps_plain_positional_truncation(self, skill_registry):
+        """Without intent, behavior must be unchanged from before U.8."""
+        mock_llm = MagicMock()
+        planner = LLMPlanner(skill_registry, llm_provider=mock_llm)
+
+        report = {
+            "row_count": 1000,
+            "columns": [{"name": f"col_{i}", "null_ratio": 0.0} for i in range(80)] + [
+                {"name": "revenue", "null_ratio": 0.4}
+            ],
+        }
+        truncated = planner._truncate_profiling_report(report)
+        names = [c["name"] for c in truncated["columns"]]
+        assert "revenue" not in names
+        assert names == [f"col_{i}" for i in range(50)]
+
 
 # =========================================================
 # Tests: Dataset ref chain fix

@@ -143,7 +143,7 @@ class TestProfileDataset:
         profile_dataset, *_ = _import_tools()
         csv = _make_dirty_csv(tmp_path)
         result = _run(profile_dataset(csv))
-        assert result["quality_contract_version"] == "1"
+        assert result["quality_contract_version"] == "2"
 
     def test_has_critical_issues_true_for_dirty_dataset(self, tmp_path):
         """dirty.csv has >10% mean null and a duplicate row — must trigger (Appendix B.1)."""
@@ -309,7 +309,7 @@ class TestValidateQuality:
         *_, validate_quality = _import_tools()
         csv = _make_dirty_csv(tmp_path)
         result = _run(validate_quality(csv))
-        assert result["quality_contract_version"] == "1"
+        assert result["quality_contract_version"] == "2"
 
     def test_passed_complements_has_critical_issues(self, tmp_path):
         """Appendix B.0/B.2: passed must be the complement of has_critical_issues

@@ -195,6 +195,7 @@ def run_two_stage(
     plan_review_callback: Optional[Callable] = None,
     max_rounds: int = 1,
     preset_plan: Optional[Dict[str, Any]] = None,
+    intent: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Single source of truth for running the two-stage pipeline.
@@ -205,6 +206,11 @@ def run_two_stage(
         review_plan: If True, pause for human review after plan generation.
         plan_review_callback: Custom review function (e.g. for Streamlit).
                               If None and review_plan=True, uses CLI review.
+        intent: Optional TB3 intent payload (ECOSYSTEM_INTEGRATION_PLAN.md
+            附录 U.2) — merged into the internally-built intent dict.
+            `dataset_path` is always overwritten with the post-ingest CSV
+            path regardless of what the caller passed (附录 Q.4.1); callers
+            must not assume the value they sent comes back unchanged.
 
     Returns a summary dict that both CLI and Streamlit can use.
     """
@@ -238,7 +244,11 @@ def run_two_stage(
     else:
         planner = CleaningPlanner(skill_registry)
 
-    intent = {"dataset_path": dataset_path, "detected_issues": []}
+    # 附录 U.2: caller-supplied intent (TB3) is merged in, but dataset_path
+    # is always the post-ingest CSV path — never what the caller sent
+    # (附录 Q.4.1, now written into the frozen contract).
+    intent = {**(intent or {}), "dataset_path": dataset_path}
+    intent.setdefault("detected_issues", [])
 
     # -------------------------
     # Stage 1: profile only
