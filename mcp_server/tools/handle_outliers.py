@@ -8,6 +8,8 @@ from typing import Any, Dict, Optional, List
 import json
 import pandas as pd
 
+from .generate_diff import run as diff_run
+
 """
 Tool: handle_outliers
 
@@ -199,16 +201,17 @@ def run(dataset_path: str, run_dir: str, params: Optional[Dict[str, Any]] = None
     out_path = dirs["data_versions"] / f"{in_stem}__handle_outliers.csv"
     df.to_csv(out_path, index=False)
 
-    diff = {
-        "tool": "handle_outliers",
-        "before": dataset_path,
-        "after": str(out_path),
-        "generated_at": _utc_now(),
-        "applied": applied,
-        "note": "MVP diff (operation-level only).",
-    }
-    diff_path = dirs["diffs"] / f"{out_path.stem}.diff.json"
-    _write_json(diff_path, diff)
+    # Every other mutating tool (handle_missing/deduplicate/coerce_types/...)
+    # gets its diff from generate_diff.py, which is what U.6's
+    # execution_plan.steps[].impact reads (rows_removed/rows_modified/
+    # cells_changed under diff["changes"]). This tool used to hand-roll its
+    # own "MVP diff" with an "applied" list and no "changes" key — silently
+    # correct for a human reading outliers_report.json, but invisible to
+    # _risk_tier_for_step(), which would always compute impact={0,0,0} here
+    # regardless of what actually got clipped. Switched to the shared tool
+    # so lineage/impact is real for this step like it is for every other one.
+    diff = diff_run(dataset_path, str(out_path), params={}, run_dir=run_dir)
+    diff_path = diff["diff_path"]
 
     report_path = _write_json(
         dirs["reports"] / "outliers_report.json",

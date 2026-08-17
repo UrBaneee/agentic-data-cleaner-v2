@@ -256,3 +256,50 @@ class TestChangeSummaryFields:
         assert "values_affected" in cp[0]
         assert "lower" in cp[0]["bounds"]
         assert "upper" in cp[0]["bounds"]
+
+
+# ---------------------------------------------------------------------------
+# 9. diff_path must use the shared generate_diff.py format (附录 U.6 / AJ.5
+# TB5 verification bug: this tool used to hand-roll its own "MVP diff" with
+# no "changes" key, so mcp_app.py's _risk_tier_for_step() always read
+# impact={0,0,0} regardless of what actually got clipped — silently
+# invisible to the execution_plan lineage every other mutating tool exposes.
+# ---------------------------------------------------------------------------
+class TestDiffUsesSharedFormat:
+    def test_diff_has_changes_key_like_other_tools(self, run_env):
+        run_dir, write_csv = run_env
+        df = pd.DataFrame({"val": list(range(20)) + [9999]})
+        result = handle_outliers_run(write_csv(df), run_dir, params={"method": "iqr"})
+        diff = json.load(open(result["diff_path"]))
+        assert "changes" in diff, (
+            "handle_outliers must produce the same diff shape as "
+            "handle_missing/deduplicate/coerce_types (generate_diff.py's "
+            "output), not its own bespoke format"
+        )
+        assert "cells_changed" in diff["changes"]
+        assert "rows_removed" in diff["changes"]
+        assert "rows_modified" in diff["changes"]
+
+    def test_clip_actually_reports_nonzero_cells_changed(self, run_env):
+        """The bug's actual symptom: a real clip produced changes on disk
+        but the diff said nothing happened. This must no longer be true."""
+        run_dir, write_csv = run_env
+        df = pd.DataFrame({"val": list(range(20)) + [9999]})
+        result = handle_outliers_run(
+            write_csv(df), run_dir, params={"method": "iqr", "action": "clip"}
+        )
+        diff = json.load(open(result["diff_path"]))
+        assert diff["changes"]["cells_changed"] >= 1
+
+    def test_skip_columns_reports_zero_cells_changed(self, run_env):
+        """The other half of the bug fix: a genuine no-op (everything
+        skipped) must show real zeros from generate_diff.py, not a
+        format that was incapable of showing anything else."""
+        run_dir, write_csv = run_env
+        df = pd.DataFrame({"val": list(range(20)) + [9999]})
+        result = handle_outliers_run(
+            write_csv(df), run_dir,
+            params={"method": "iqr", "skip_columns": ["val"]},
+        )
+        diff = json.load(open(result["diff_path"]))
+        assert diff["changes"]["cells_changed"] == 0
