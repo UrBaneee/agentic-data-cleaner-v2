@@ -129,11 +129,17 @@ class TestExecutedStepsImpact:
         assert dedup["rows_affected"] == 2, (
             "5 rows in, 3 out — this field used to be hard-coded 0 no matter what"
         )
-        # rows_removed is exact for a row-removing step; rows_modified and
-        # cells_changed are NOT trustworthy here (generate_diff aligns on
-        # index, so surviving rows shifting up read as modifications) —
-        # documented on _impact_from_diff, deliberately not asserted.
         assert dedup["impact"]["rows_removed"] == 2
+        # 附录 CT.7 / 清单 (13). This used to report rows_modified=1,
+        # cells_changed=2 for a step that removed 2 rows and edited nothing:
+        # generate_diff aligned on the DataFrame index, so the survivor that
+        # shifted up read as a modification. CS.6(1) deliberately left this
+        # unasserted rather than pinning the wrong number; now the right
+        # number gets pinned.
+        assert dedup["impact"]["rows_modified"] == 0, (
+            "deduplicate removed rows, it did not edit any"
+        )
+        assert dedup["impact"]["cells_changed"] == 0
 
     def test_every_executed_step_carries_both_fields(self, tmp_path):
         clean_dataset = _import_clean_dataset()
@@ -224,3 +230,121 @@ class TestImpactHelpers:
             "rounds_counted=1 with all-zero totals means 'measured, nothing "
             "changed'; rounds_counted=0 would mean 'could not be measured'"
         )
+
+
+# ===========================================================================
+# 附录 CT.7 / 清单 (13) — before/after row alignment
+# ===========================================================================
+
+class TestRowAlignment:
+    """`_build_changes` used to pair rows by DataFrame index. Both frames are
+    read fresh from disk, so that index is the file row position: after a
+    row-removing step every survivor shifted up and was read as modified.
+    These pin the three alignment modes and the guard on a bad declaration."""
+
+    @staticmethod
+    def _changes(before_df, after_df, tmp_path, positions=None):
+        from mcp_server.tools.generate_diff import _build_changes
+        b = tmp_path / "b.csv"
+        a = tmp_path / "a.csv"
+        before_df.to_csv(b, index=False)
+        after_df.to_csv(a, index=False)
+        return _build_changes(str(b), str(a), positions)
+
+    def test_row_removal_without_declaration_is_aligned_by_content(self, tmp_path):
+        before = pd.DataFrame({"k": ["a", "b", "c", "d"], "v": [1, 2, 3, 4]})
+        after = before.drop(index=[1]).reset_index(drop=True)  # drop row 1
+        ch = self._changes(before, after, tmp_path)
+        assert ch["row_alignment"] == "content"
+        assert ch["rows_removed"] == 1
+        assert ch["rows_modified"] == 0, (
+            "rows 2 and 3 shifted up one position; that is not a modification"
+        )
+        assert ch["cells_changed"] == 0
+        assert ch["columns_with_changes"] == []
+
+    def test_declared_alignment_is_exact_for_removal_plus_edit(self, tmp_path):
+        """handle_missing both fills cells and drops post-imputation dupes, so
+        neither row counts nor content can be trusted to infer the pairing —
+        this is why the tools declare it."""
+        before = pd.DataFrame({"k": ["a", "b", "c", "d"], "v": [1, 2, 3, 4]})
+        # row 1 dropped; surviving row 2 edited
+        after = pd.DataFrame({"k": ["a", "c", "d"], "v": [1, 99, 4]})
+        ch = self._changes(before, after, tmp_path, positions=[0, 2, 3])
+        assert ch["row_alignment"] == "declared"
+        assert ch["rows_compared"] == 3
+        assert ch["rows_removed"] == 1
+        assert ch["rows_modified"] == 1
+        assert ch["cells_changed"] == 1
+        sample = ch["columns_with_changes"][0]["sample"][0]
+        assert sample["before"] == "3" and sample["after"] == "99"
+        assert sample["row"] == 1, "row is the after-file position"
+        assert sample["row_before"] == 2
+
+    def test_equal_row_counts_align_by_position(self, tmp_path):
+        before = pd.DataFrame({"v": ["  a", "b", "c"]})
+        after = pd.DataFrame({"v": ["a", "b", "c"]})
+        ch = self._changes(before, after, tmp_path)
+        assert ch["row_alignment"] == "positional"
+        assert ch["rows_modified"] == 1 and ch["cells_changed"] == 1
+
+    def test_a_declaration_that_does_not_fit_the_files_is_refused(self, tmp_path):
+        """A wrong declaration must not be trusted silently — it degrades to
+        inference, which is the whole point of validating it."""
+        before = pd.DataFrame({"v": [1, 2, 3, 4]})
+        after = pd.DataFrame({"v": [1, 3, 4]})
+        too_long = self._changes(before, after, tmp_path, positions=[0, 1, 2, 3])
+        assert too_long["row_alignment"] == "content"
+        out_of_range = self._changes(before, after, tmp_path, positions=[0, 2, 9])
+        assert out_of_range["row_alignment"] == "content"
+
+    def test_row_dropping_tools_declare_their_alignment(self, tmp_path):
+        """The three sites that can change the row count all pass the mapping;
+        a fourth one added later without it would fall back to inference, so
+        this test names them."""
+        import json
+        from mcp_server.tools import deduplicate, handle_missing, handle_outliers
+
+        run_dir = tmp_path / "run"
+        src = tmp_path / "in.csv"
+        pd.DataFrame({
+            "k": ["a", "a", "b", "c"], "v": [1, 1, 2, 3],
+        }).to_csv(src, index=False)
+        res = deduplicate.run(str(src), {}, str(run_dir))
+        diff = json.loads(Path(res["diff_path"]).read_text())
+        assert diff["changes"]["row_alignment"] == "declared"
+        assert diff["changes"]["rows_removed"] == 1
+        assert diff["changes"]["rows_modified"] == 0
+
+        src2 = tmp_path / "in2.csv"
+        pd.DataFrame({
+            "k": ["a", "a", "b", "c"], "v": [1.0, None, 2.0, 3.0],
+        }).to_csv(src2, index=False)
+        res2 = handle_missing.run(str(src2), {}, str(run_dir))
+        diff2 = json.loads(Path(res2["diff_path"]).read_text())
+        assert diff2["changes"]["row_alignment"] == "declared"
+
+        src3 = tmp_path / "in3.csv"
+        pd.DataFrame({
+            "v": [1.0, 2.0, 3.0, 4.0, 5.0, 500.0],
+        }).to_csv(src3, index=False)
+        res3 = handle_outliers.run(str(src3), str(run_dir), {"action": "remove"})
+        diff3 = json.loads(Path(res3["diff_path"]).read_text())
+        assert diff3["changes"]["row_alignment"] == "declared"
+        assert diff3["changes"]["rows_removed"] >= 1
+        assert diff3["changes"]["rows_modified"] == 0
+
+    def test_impact_does_not_leak_the_new_diff_keys(self, tmp_path):
+        """`row_alignment` / `rows_compared` are additive on the diff only.
+        MAEDA formats the whole `impact` dict into user-visible caveat text
+        (src/agents/insight_agent.py), so its key set must not drift here."""
+        from mcp_server.mcp_app import _impact_from_diff
+        impact = _impact_from_diff({"changes": {
+            "rows_added": 0, "rows_removed": 1, "rows_modified": 0,
+            "cells_changed": 0, "columns_with_changes": [],
+            "row_alignment": "declared", "rows_compared": 3,
+        }})
+        assert set(impact) == {
+            "rows_removed", "rows_modified", "cells_changed", "rows_added",
+            "columns_changed", "columns_added", "columns_removed",
+        }

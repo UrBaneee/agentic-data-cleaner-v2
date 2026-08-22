@@ -252,7 +252,12 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
     # Post-imputation dedup: mode-fill can make previously-distinct rows identical.
     dup_mask = df.duplicated(keep="first")
     dupes_created = int(dup_mask.sum())
+    # 附录 CT.7 / 清单 (13): capture the surviving rows' positions in the input
+    # file BEFORE the reset. This step both edits cells and drops rows, so the
+    # diff cannot infer the pairing from row counts.
+    before_row_positions = [int(i) for i in df.index]
     if dupes_created > 0:
+        before_row_positions = [int(i) for i in df.index[~dup_mask]]
         df = df[~dup_mask].reset_index(drop=True)
 
     out_path = Path(d["data_versions"]) / \
@@ -260,7 +265,8 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
     output_dataset_path = write_csv(df, out_path)
 
     diff = diff_run(dataset_path, output_dataset_path,
-                    params={}, run_dir=run_dir)
+                    params={"before_row_positions": before_row_positions},
+                    run_dir=run_dir)
 
     result = {
         "output_dataset_path": output_dataset_path,

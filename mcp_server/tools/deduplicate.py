@@ -126,7 +126,10 @@ def _fuzzy_dedup(df, subset, threshold, max_comparisons):
             keep_mask.append(False)
             groups_merged += 1
 
-    result_df = df[keep_mask].reset_index(drop=True)
+    # Index deliberately NOT reset: run() reads it to tell generate_diff which
+    # before-row each survivor came from (附录 CT.7). write_csv writes
+    # index=False, so nothing downstream sees it.
+    result_df = df[keep_mask]
     return result_df, groups_merged, False
 
 
@@ -188,8 +191,14 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
         (Path(dataset_path).stem + "__deduplicate.csv")
     output_dataset_path = write_csv(df2, out_path)
 
+    # 附录 CT.7 / 清单 (13): declare which before-row each surviving row is.
+    # df2 comes from drop_duplicates / boolean masking, both of which keep the
+    # original positions in the index; write_csv drops them on the way out, so
+    # the diff cannot recover this by itself and used to read the upward shift
+    # of every survivor as a modification.
     diff = diff_run(dataset_path, output_dataset_path,
-                    params={}, run_dir=run_dir)
+                    params={"before_row_positions": [int(i) for i in df2.index]},
+                    run_dir=run_dir)
 
     change_summary: Dict[str, Any] = {
         "method": method,

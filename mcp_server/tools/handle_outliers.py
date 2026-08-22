@@ -194,8 +194,14 @@ def run(dataset_path: str, run_dir: str, params: Optional[Dict[str, Any]] = None
             raise ValueError(f"Unknown action: {action!r}. Use 'clip', 'flag', or 'remove'.")
 
     # Apply row removal after processing all columns
+    # 附录 CT.7 / 清单 (13): the surviving rows' input-file positions are
+    # captured before the reset and handed to generate_diff, which otherwise
+    # reads the upward shift of every survivor as a modification.
+    before_row_positions = [int(i) for i in df.index]
     if action == "remove" and rows_to_drop:
-        df = df.drop(index=list(rows_to_drop)).reset_index(drop=True)
+        df = df.drop(index=list(rows_to_drop))
+        before_row_positions = [int(i) for i in df.index]
+        df = df.reset_index(drop=True)
 
     in_stem = Path(dataset_path).stem
     out_path = dirs["data_versions"] / f"{in_stem}__handle_outliers.csv"
@@ -210,7 +216,9 @@ def run(dataset_path: str, run_dir: str, params: Optional[Dict[str, Any]] = None
     # _risk_tier_for_step(), which would always compute impact={0,0,0} here
     # regardless of what actually got clipped. Switched to the shared tool
     # so lineage/impact is real for this step like it is for every other one.
-    diff = diff_run(dataset_path, str(out_path), params={}, run_dir=run_dir)
+    diff = diff_run(dataset_path, str(out_path),
+                    params={"before_row_positions": before_row_positions},
+                    run_dir=run_dir)
     diff_path = diff["diff_path"]
 
     report_path = _write_json(

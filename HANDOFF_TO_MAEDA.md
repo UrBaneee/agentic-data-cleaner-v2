@@ -401,9 +401,14 @@ rows_affected = abs(original_rows - cleaned_rows)
 
 1. `aggregation="sum_over_steps"`——同一个单元格被两步改到会计两次,它回答的是
    "做了多少清洗工作",不是"与输入的净距离";
-2. 删行步骤(`deduplicate`/离群丢弃)的 `rows_modified`/`cells_changed` **偏高**:
-   `generate_diff.py::_build_changes` 按 index 对齐,删行后幸存行位移会被读成修改;
-   **`rows_removed` 不受影响,是准确的**;
+2. ~~删行步骤(`deduplicate`/离群丢弃)的 `rows_modified`/`cells_changed` **偏高**~~
+   **已修复(附录 CT.7 / 清单 (13),2026-08-22)**:`_build_changes` 不再按 DataFrame
+   index 对齐。删行工具(`deduplicate` / `handle_missing` 的填后去重 / `handle_outliers`
+   的 `action="remove"`)现在把"每条幸存行原本是输入文件的第几行"显式交给
+   `generate_diff`;未声明时,行数不变按位置对齐,行数变化按内容对齐。
+   `changes.row_alignment`(`declared`/`positional`/`content`)记录本次用的是哪种,
+   `changes.rows_compared` 记录参与逐格比较的行数。**`rows_removed`/`rows_added`
+   的定义未动**(仍是行数差),此前也一直是准确的;
 3. `rounds_counted < total_rounds` 表示这些数只覆盖最后一轮(manifest 只指向最后
    一轮的 stage-2 run log)。
 

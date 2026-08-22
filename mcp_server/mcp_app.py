@@ -370,11 +370,14 @@ def _impact_from_diff(diff: Optional[dict]) -> dict:
     A missing/unreadable diff yields the all-zero shape, exactly as before.
 
     Two properties inherited from _build_changes that a caller must know:
-    (a) it aligns before/after on the DataFrame index, so for a step that
-    removes rows (deduplicate, outlier drop) the surviving rows shift up and
-    the comparison reads the shift as modifications — `rows_modified` and
-    `cells_changed` are inflated for such steps, while `rows_removed` stays
-    exact; (b) a pure column RENAME (normalize_schema) shows up as
+    (a) `rows_modified` / `cells_changed` count only rows that _build_changes
+    could pair up between the two files. Row-dropping tools declare that
+    pairing explicitly, so it is exact for them (附录 CT.7 corrected the old
+    index-based alignment, under which every survivor of a row-removing step
+    shifted up and read as "modified"); for an undeclared row-count change it
+    is inferred from content and can mispair inside a block that both drops
+    and edits rows. `changes.row_alignment` says which of the three was used;
+    (b) a pure column RENAME (normalize_schema) shows up as
     columns_added + columns_removed, not as a rename.
     """
     changes = (diff or {}).get("changes") or {}
