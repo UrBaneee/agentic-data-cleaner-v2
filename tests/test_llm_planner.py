@@ -585,3 +585,97 @@ class TestFixDatasetRefChain:
 
         assert steps[0]["inputs"]["dataset_ref"] == "v0_raw"
         assert steps[1]["inputs"]["dataset_ref"] == "v0_raw"
+
+
+# =========================================================
+# 附录 CS.2 条件 2 / CT.3 / CV.3 — glossary_coverage guidance
+# =========================================================
+
+class TestGlossaryCoverageGuidance:
+    """MAEDA's `glossary_coverage` reaches this planner's prompt whether or not
+    anything explains it (`_build_user_prompt` dumps the whole intent). CU.1
+    measured it as non-constant across 阶段 4 (2 of 6 data sources resolve to
+    "absent"), so the prompt now states what the field means and what it must
+    not change. Offline only — asserting template text, never an LLM call."""
+
+    def _prompt(self, planner, sample_profiling_report, sample_constraints, intent):
+        return planner._build_user_prompt(
+            dataset_path="demo_data/test.csv",
+            profiling_report=sample_profiling_report,
+            intent=intent,
+            global_constraints=sample_constraints,
+            include_profiling_step=True,
+        )
+
+    @pytest.fixture
+    def planner(self, skill_registry):
+        return LLMPlanner(skill_registry)
+
+    @pytest.mark.parametrize("coverage", ["full", "partial", "absent"])
+    def test_guidance_is_emitted_for_every_value(
+        self, planner, sample_profiling_report, sample_constraints, sample_intent, coverage
+    ):
+        """Gated on the KEY, not on the value: 阶段 4 runs 87 `full` and 13
+        `absent` cases (CU.1) and every one of them must see the same
+        instruction text, otherwise the prompt itself becomes a second
+        covariate that tracks the first."""
+        intent = {**sample_intent, "glossary_coverage": coverage}
+        prompt = self._prompt(planner, sample_profiling_report, sample_constraints, intent)
+        assert "## Reading `glossary_coverage`" in prompt
+        # the three things CS.2 条件 2 requires the text to cover
+        assert '"absent": no curated definition is available' in prompt
+        assert "do not state a business definition you inferred from its name" in prompt
+        assert "MUST NOT affect which steps you include" in prompt
+
+    def test_no_guidance_when_the_caller_never_sends_the_field(
+        self, planner, sample_profiling_report, sample_constraints, sample_intent
+    ):
+        prompt = self._prompt(planner, sample_profiling_report, sample_constraints, sample_intent)
+        assert "glossary_coverage" not in prompt
+
+    def test_guidance_sits_between_the_intent_and_the_constraints(
+        self, planner, sample_profiling_report, sample_constraints, sample_intent
+    ):
+        """Placement is load-bearing: the note has to be readable next to the
+        value it explains, and it must not land inside the numbered Critical
+        Rules, where every neighbour is a rule about what to PUT IN the plan."""
+        intent = {**sample_intent, "glossary_coverage": "absent"}
+        prompt = self._prompt(planner, sample_profiling_report, sample_constraints, intent)
+        assert (
+            prompt.index("## Intent")
+            < prompt.index("## Reading `glossary_coverage`")
+            < prompt.index("## Global Constraints")
+        )
+
+    def test_the_existing_user_prompt_sections_are_untouched(
+        self, planner, sample_profiling_report, sample_constraints, sample_intent
+    ):
+        intent = {**sample_intent, "glossary_coverage": "absent"}
+        with_field = self._prompt(planner, sample_profiling_report, sample_constraints, intent)
+        without = self._prompt(planner, sample_profiling_report, sample_constraints, sample_intent)
+        for section in ("## Dataset", "## Profiling Report", "## Intent",
+                        "## Global Constraints", "## Configuration"):
+            assert section in with_field and section in without
+        # removing the added block reproduces the old prompt verbatim
+        head, _, tail = with_field.partition(planner._GLOSSARY_COVERAGE_GUIDANCE)
+        assert head + tail == without.replace(
+            json.dumps(sample_intent, indent=2, ensure_ascii=False),
+            json.dumps(intent, indent=2, ensure_ascii=False),
+        )
+
+    def test_the_system_prompt_did_not_gain_a_rule(self, planner):
+        """The 19 Critical Rules are numbered and cross-referenced (rules 13
+        and 14 by name, in the new text). Adding a 20th would renumber nothing
+        but would put a 'do not let this change the plan' instruction in a list
+        where every other entry changes the plan."""
+        system = planner._build_system_prompt()
+        assert "glossary" not in system.lower()
+        assert "19. For normalize_dates params:" in system
+        assert "13. For handle_missing params" in system
+        assert "14. For handle_outliers params" in system
+
+    def test_the_guidance_defers_to_the_skip_column_rules(self, planner):
+        """Rules 13/14 tell the model to read column NAMES to decide
+        skip_columns. A flat 'never infer meaning from column names' would
+        quietly cancel them — the safest heuristics in the prompt."""
+        assert "does not weaken Critical Rules 13 and 14" in planner._GLOSSARY_COVERAGE_GUIDANCE

@@ -312,6 +312,38 @@ You MUST output a JSON object with this exact structure:
     - "output_format": "%Y-%m-%d" (ISO 8601, default — omit unless caller wants a different format).
     - Example: {{"date_columns": ["hire_date", "created_at", "order_date"]}}"""
 
+    # 附录 CS.2 条件 2 (裁定见 CT.3 / CV.3). MAEDA puts `glossary_coverage` in
+    # the intent payload and this planner dumps the whole intent into the
+    # prompt, so the field reaches the planning LLM either way. CU.1 measured
+    # it as NOT constant across 阶段 4's evaluation suite (2 of 6 data sources,
+    # 13 of 100 cases, resolve to "absent"), which is exactly the case CS.2
+    # flagged: an unexplained key that a planner can reasonably read as "the
+    # context here is thin", and whose most natural response to thin context
+    # is to plan fewer cleaning steps — i.e. to move the very quantity 阶段 4
+    # measures. The text below states the field's meaning and forbids that
+    # reading. It is emitted only when the key is actually present, so a
+    # caller that never sends it (CLI / offline / rule-mode paths) does not
+    # get a paragraph about a field it will not see.
+    _GLOSSARY_COVERAGE_GUIDANCE = """
+## Reading `glossary_coverage` (a field of the Intent above)
+`glossary_coverage` says how much of this dataset the caller's curated business glossary covers (the `glossary` array in the Intent). It describes the availability of WRITTEN BUSINESS DEFINITIONS and nothing else — not data quality, not data volume, not how trustworthy the data is.
+- "full": every column in scope has a curated definition.
+- "partial": some columns have one, others do not.
+- "absent": no curated definition is available for this data source.
+
+How to use it:
+- It affects ONLY HOW YOU WORD your reasoning (`decision.why`, `decision.assumptions`). It MUST NOT affect which steps you include, their order, their params, their `risk_level`, or their `confidence`. Given the same profiling report, the plan you output under "absent" must be the same plan you would output under "full".
+- "absent" is NOT a signal that the data is unreliable or that you have too little context, and it is NOT a reason to be cautious or to plan fewer cleaning steps. It means nobody wrote the definitions down.
+- For a column with no glossary entry, do not state a business definition you inferred from its name (e.g. "revenue is net of refunds", "status 'C' means cancelled"). Give the mechanical reason the profiling report supports ("38% null", "mixed date formats") and put any semantic guess in `decision.assumptions` instead of asserting it in `decision.why`.
+- This does not weaken Critical Rules 13 and 14. Their name-based `skip_columns` heuristics (identifiers, monetary columns, derived columns, free-text columns) are conservative safety checks about how a column may be TREATED, not claims about what it MEANS. Keep applying them in full.
+"""
+
+    def _glossary_coverage_section(self, intent: Dict[str, Any]) -> str:
+        """Guidance for `glossary_coverage`, or "" when the caller omitted it."""
+        if isinstance(intent, dict) and "glossary_coverage" in intent:
+            return self._GLOSSARY_COVERAGE_GUIDANCE
+        return ""
+
     def _build_user_prompt(
         self,
         dataset_path: str,
@@ -324,6 +356,8 @@ You MUST output a JSON object with this exact structure:
         """User prompt with the specific dataset context."""
 
         truncated_report = self._truncate_profiling_report(profiling_report, intent)
+
+        glossary_section = self._glossary_coverage_section(intent)
 
         feedback_section = ""
         if feedback:
@@ -350,7 +384,7 @@ Based on this feedback, generate a NEW cleaning plan that addresses the remainin
 ```json
 {json.dumps(intent, indent=2, ensure_ascii=False)}
 ```
-
+{glossary_section}
 ## Global Constraints
 ```json
 {json.dumps(global_constraints, indent=2, ensure_ascii=False)}
