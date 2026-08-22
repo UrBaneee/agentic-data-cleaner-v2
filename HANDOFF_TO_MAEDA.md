@@ -381,6 +381,32 @@ rows_affected = abs(original_rows - cleaned_rows)
   的对照演示"是整件事的面试演示核心,而它的可信度直接建立在这个指标上。用一个
   测不出单元格修改的指标去证明"清洗有用",演示本身就站不住。
 
+### 落地结果(ECOSYSTEM_INTEGRATION_PLAN.md 附录 CG.4 裁定 → 附录 CS 实现)
+
+**改名方案被否决**:`rows_affected` 是跨进程契约字段(MAEDA 侧
+`src/mcp_client/models.py:200` 声明为必填),改名或就地改义都属于"同版本号下静默
+改语义",违反硬约束 7。采用的是**新增字段、`rows_affected` 语义一动不动**:
+
+- `clean_dataset` 响应新增顶层 `impact`:`rows_added` / `rows_removed` /
+  `rows_modified` / `cells_changed` / `columns_changed` / `columns_changed_names` /
+  `columns_added` / `columns_removed` / `steps_with_diff` / `aggregation` /
+  `rounds_counted` / `total_rounds`;
+- `executed_steps[].rows_affected` 不再硬编码 `0`,取该步 diff 的行数差(与顶层
+  同一定义);同项新增 `executed_steps[].impact`;
+- `execution_plan.steps[].impact` 加法扩展出 `rows_added` 与列级变更(U.11:加法
+  不升版本号)。
+
+**读这些数时必须知道的三条**(均在 `mcp_app.py::_impact_from_diff` /
+`_aggregate_impact` 的 docstring 里):
+
+1. `aggregation="sum_over_steps"`——同一个单元格被两步改到会计两次,它回答的是
+   "做了多少清洗工作",不是"与输入的净距离";
+2. 删行步骤(`deduplicate`/离群丢弃)的 `rows_modified`/`cells_changed` **偏高**:
+   `generate_diff.py::_build_changes` 按 index 对齐,删行后幸存行位移会被读成修改;
+   **`rows_removed` 不受影响,是准确的**;
+3. `rounds_counted < total_rounds` 表示这些数只覆盖最后一轮(manifest 只指向最后
+   一轮的 stage-2 run log)。
+
 ## 多轮清洗的停止与防振荡规则(与 MAEDA 的 M7 回环联动)
 
 "最多三轮"只是上限,不是停止条件。光有上限会出现两种坏情况:明明第一轮就干净

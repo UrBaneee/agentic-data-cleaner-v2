@@ -354,6 +354,114 @@ def _step_target_columns(tool: str, params: dict) -> Optional[list]:
     return None
 
 
+def _impact_from_diff(diff: Optional[dict]) -> dict:
+    """附录 CF.5 — the impact numbers for ONE step, read off the diff that
+    mcp_server/tools/generate_diff.py::_build_changes already wrote.
+
+    The first three keys are U.6's frozen lineage impact and keep their exact
+    meaning. The rest are the additive extension CF.5 asked for (U.11: adding
+    keys is not a breaking change): `rows_added` and the column-level changes
+    were always computed by _build_changes and simply never surfaced.
+
+    `columns_changed` is a LOWER BOUND: _build_changes caps each step's
+    `columns_with_changes` list at _MAX_COLUMNS_WITH_CHANGES (10), so a step
+    that touched more than ten columns reports ten here.
+
+    A missing/unreadable diff yields the all-zero shape, exactly as before.
+
+    Two properties inherited from _build_changes that a caller must know:
+    (a) it aligns before/after on the DataFrame index, so for a step that
+    removes rows (deduplicate, outlier drop) the surviving rows shift up and
+    the comparison reads the shift as modifications — `rows_modified` and
+    `cells_changed` are inflated for such steps, while `rows_removed` stays
+    exact; (b) a pure column RENAME (normalize_schema) shows up as
+    columns_added + columns_removed, not as a rename.
+    """
+    changes = (diff or {}).get("changes") or {}
+    columns_with_changes = changes.get("columns_with_changes") or []
+    return {
+        "rows_removed": changes.get("rows_removed", 0),
+        "rows_modified": changes.get("rows_modified", 0),
+        "cells_changed": changes.get("cells_changed", 0),
+        "rows_added": changes.get("rows_added", 0),
+        "columns_changed": len(columns_with_changes),
+        "columns_added": list((diff or {}).get("columns_added") or []),
+        "columns_removed": list((diff or {}).get("columns_removed") or []),
+    }
+
+
+def _rows_affected_from_diff(diff: Optional[dict]) -> int:
+    """Per-step counterpart of the top-level `rows_affected`, using the SAME
+    definition (|row-count delta|) so the two never mean different things
+    under the same name (硬约束 7). 0 when the step produced no diff."""
+    row_count = (diff or {}).get("row_count") or {}
+    before, after = row_count.get("before"), row_count.get("after")
+    if before is None or after is None:
+        return 0
+    try:
+        return abs(int(after) - int(before))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _aggregate_impact(
+    diffs: list,
+    *,
+    rounds_counted: int,
+    total_rounds: int,
+) -> dict:
+    """附录 CF.5 — the top-level cleaning-impact object.
+
+    `rows_affected` is and stays `abs(original_rows - cleaned_rows)`; 硬约束 7
+    forbids re-defining a frozen name, and CG.4 settled the fix as "new
+    fields, existing semantics untouched". That field is structurally blind
+    to every operation that preserves the row count (imputation, string
+    normalisation, type coercion) — it reports 0 no matter how many cells
+    changed. This object is what a caller should read instead.
+
+    Aggregation is a plain SUM over the steps of the run log this response
+    was built from: a cell changed by two steps counts twice. It answers
+    "how much cleaning work happened", not "net distance from the input".
+
+    `rounds_counted` vs `total_rounds` is deliberately exposed rather than
+    hidden: the manifest only points at the LAST round's stage-2 run log
+    (agent/runner.py::_write_manifest), so on a multi-round run these numbers
+    cover that round only. When the two disagree, the caller is looking at a
+    partial count and knows it.
+    """
+    totals = {"rows_added": 0, "rows_removed": 0, "rows_modified": 0, "cells_changed": 0}
+    columns_changed: set = set()
+    columns_added: set = set()
+    columns_removed: set = set()
+    steps_with_diff = 0
+
+    for diff in diffs:
+        step = _impact_from_diff(diff)
+        if any(step[k] for k in totals) or step["columns_added"] or step["columns_removed"]:
+            steps_with_diff += 1
+        for k in totals:
+            totals[k] += int(step[k] or 0)
+        changes = (diff or {}).get("changes") or {}
+        for col in changes.get("columns_with_changes") or []:
+            name = col.get("column")
+            if name is not None:
+                columns_changed.add(name)
+        columns_added.update(step["columns_added"])
+        columns_removed.update(step["columns_removed"])
+
+    return {
+        **totals,
+        "columns_changed": len(columns_changed),
+        "columns_changed_names": sorted(columns_changed),
+        "columns_added": sorted(columns_added),
+        "columns_removed": sorted(columns_removed),
+        "steps_with_diff": steps_with_diff,
+        "aggregation": "sum_over_steps",
+        "rounds_counted": rounds_counted,
+        "total_rounds": total_rounds,
+    }
+
+
 def _risk_tier_for_step(
     *,
     tool: str,
@@ -370,12 +478,7 @@ def _risk_tier_for_step(
     risk_tier = "lossy_reversible" if lossy else "safe"
     escalated_by: list = []
 
-    changes = (diff or {}).get("changes") or {}
-    impact = {
-        "rows_removed": changes.get("rows_removed", 0),
-        "rows_modified": changes.get("rows_modified", 0),
-        "cells_changed": changes.get("cells_changed", 0),
-    }
+    impact = _impact_from_diff(diff)
 
     if lossy:
         target_cols = _step_target_columns(tool, params)
@@ -683,8 +786,26 @@ async def clean_dataset(
     Returns:
         cleaned_path: Absolute path to the cleaned CSV file.
         changes_summary: Summary of all cleaning operations performed.
-        rows_affected: Number of rows changed/removed.
+        rows_affected: abs(original_rows - cleaned_rows) — row-count delta
+            ONLY. It is 0 for any cleaning that preserves the row count
+            (imputation, string normalisation, type coercion), so do not
+            read it as "how much was cleaned". Meaning frozen (硬约束 7);
+            read `impact` instead (附录 CF.5/CG.4).
+        impact: {rows_added, rows_removed, rows_modified, cells_changed,
+            columns_changed, columns_changed_names, columns_added,
+            columns_removed, steps_with_diff, aggregation, rounds_counted,
+            total_rounds} — summed over the executed steps' diffs. A cell
+            changed by two steps counts twice (aggregation="sum_over_steps").
+            rounds_counted < total_rounds means the count covers the last
+            round only (see _aggregate_impact). Caveats inherited from the
+            diff generator, both documented on _impact_from_diff: for
+            row-removing steps rows_modified/cells_changed are inflated by
+            index realignment (rows_removed stays exact), and a column
+            rename appears as columns_added + columns_removed.
         needs_review: True if any step in this run needs manual review.
+        executed_steps: per mutating step {operation, status, rows_affected,
+            impact} — rows_affected/impact carry the same definitions as
+            their top-level counterparts, scoped to that step.
         execution_plan: {plan_id, planner_mode_requested, planner_mode_used,
             planner_fallback_reason, steps[]} — the plan actually used,
             separate from changes_summary (results) and executed_steps
@@ -777,6 +898,10 @@ async def clean_dataset(
         step_status_by_id: dict = {}
         diff_path_by_step: dict = {}
         diff_by_step: dict = {}
+        # 附录 CF.5: 1 once a stage-2 run log has been parsed, 0 if none was
+        # readable — feeds impact.rounds_counted so a caller can tell "no
+        # impact" from "impact not measurable".
+        rounds_counted = 0
         try:
             if manifest_path and Path(manifest_path).exists():
                 manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
@@ -785,6 +910,7 @@ async def clean_dataset(
                     run_log = json.loads(
                         Path(run_log_stage2_path).read_text(encoding="utf-8")
                     )
+                    rounds_counted = 1
                     # Build a step_id -> mcp_tool map from the plan embedded in the run log
                     step_id_to_tool: dict = {}
                     plan_in_log = run_log.get("plan") or {}
@@ -823,10 +949,17 @@ async def clean_dataset(
                             continue
 
                         if status == "succeeded":
+                            step_diff = diff_by_step.get(step_id)
                             executed_steps.append({
                                 "operation": operation,
                                 "status": "executed",
-                                "rows_affected": 0,
+                                # 附录 CF.5: this was hard-coded 0 — a field
+                                # that could never report anything. Same
+                                # definition as the top-level rows_affected
+                                # (|row-count delta|), applied to this step's
+                                # diff; still 0 when the step wrote no diff.
+                                "rows_affected": _rows_affected_from_diff(step_diff),
+                                "impact": _impact_from_diff(step_diff),
                             })
                         elif status == "skipped":
                             entry: dict = {
@@ -843,6 +976,7 @@ async def clean_dataset(
                             })
         except Exception:
             executed_steps = []
+            rounds_counted = 0
 
         # --- execution_plan: the plan actually used, #17's target-state
         # field, parallel to changes_summary (results) and executed_steps
@@ -887,10 +1021,20 @@ async def clean_dataset(
             "steps": execution_plan_steps,
         }
 
+        # 附录 CF.5 / CG.4: additive top-level impact. rows_affected keeps
+        # its frozen meaning above; this is where a caller finds out what
+        # actually changed inside the rows that stayed.
+        impact = _aggregate_impact(
+            list(diff_by_step.values()),
+            rounds_counted=rounds_counted,
+            total_rounds=int(changes_summary.get("total_rounds", 1) or 1),
+        )
+
         return {
             "cleaned_path": cleaned_path,
             "changes_summary": changes_summary,
             "rows_affected": rows_affected,
+            "impact": impact,
             "original_rows": original_rows,
             "cleaned_rows": cleaned_rows,
             "run_root": run_root,

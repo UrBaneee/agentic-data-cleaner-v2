@@ -327,7 +327,14 @@ class TestEscalationRules:
         )
         assert r["risk_tier"] == "high_risk"
         assert "confidence_gate" in r["escalated_by"]
-        assert r["impact"] == {"rows_removed": 0, "rows_modified": 0, "cells_changed": 0}
+        # 附录 CF.5 widened impact with rows_added + column-level keys
+        # (additive per U.11). Still an exact-equality assertion: a step that
+        # never ran must report zero on every key, not just the U.6 three.
+        assert r["impact"] == {
+            "rows_removed": 0, "rows_modified": 0, "cells_changed": 0,
+            "rows_added": 0, "columns_changed": 0,
+            "columns_added": [], "columns_removed": [],
+        }
 
     def test_rule4_unrelated_skip_reason_does_not_escalate(self):
         r = _risk_tier_for_step(

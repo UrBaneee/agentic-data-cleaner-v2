@@ -22,7 +22,7 @@ python -m mcp_server.mcp_app                                # Claude Desktop / s
 |---|---|---|---|
 | `profile_dataset` | `dataset_path` | — | `row_count`, `column_count`, `columns[]`, `quality_issues[]`, `duplicates`, `outliers` |
 | `get_cleaning_plan` | `dataset_path` | `planner_mode` (`rule`/`llm`) | `steps[]` with operation, target_column, rationale, estimated_impact; `plan_path` |
-| `clean_dataset` | `dataset_path` | `plan` (JSON string), `planner_mode`, `max_rounds` | `cleaned_path`, `changes_summary`, `rows_affected`, `original_rows`, `cleaned_rows` |
+| `clean_dataset` | `dataset_path` | `plan` (JSON string), `planner_mode`, `max_rounds` | `cleaned_path`, `changes_summary`, `rows_affected` (row-count delta only), `impact` (diff-based: `cells_changed`/`rows_modified`/…), `original_rows`, `cleaned_rows`, `executed_steps[]` |
 | `validate_quality` | `dataset_path` | — | `passed` (bool), `score` (0–1), `issues[]`, `details` |
 
 **Canonical workflow:**
