@@ -2,6 +2,26 @@
 
 An MCP (Model Context Protocol) server that exposes data cleaning as structured tool-calls so AI agents can clean datasets programmatically — no GUI, no scripts, just function calls. MAEDA, Claude Desktop, Cursor, or any MCP-compatible client can call `profile_dataset`, `get_cleaning_plan`, `clean_dataset`, and `validate_quality` to orchestrate a full cleaning pipeline over any CSV, Excel, TSV, JSON, JSONL, or Parquet file. The server handles everything internally: profiling, rule-based or LLM-driven planning, and execution across seven cleaning operations.
 
+> **Update (2026-11-17): what changed since this README was written (2026-08-22).**
+> The original text below is kept as written. Where it no longer matches the code, a
+> note marked **Update** says what changed.
+>
+> - **New quality contract, version 2.** `profile_dataset` and `validate_quality` now
+>   return `quality_contract_version: "2"`, a `has_critical_issues` flag, and
+>   intent-scoped quality scores. MAEDA checks the version and treats a mismatch as an
+>   error.
+> - **New arguments** on the four tools: `run_id`, `artifact_root` and (on all but
+>   `get_cleaning_plan`) `intent`. See the table notes below.
+> - **New `health` tool** that reports the contract version, which planner modes are
+>   actually usable, and whether an API key is present (never the key itself).
+> - **Risk tiers and lineage.** `clean_dataset` returns an `execution_plan` in which each
+>   step carries `risk_tier` (`safe` / `lossy_reversible` / `high_risk`), the reason it
+>   was escalated, a rollback reference and diff-based impact.
+> - **Test count** is now 512, not 284.
+> - **How it was used in MAEDA's phase 4 experiment** (2026-11): see
+>   [Used in MAEDA's phase 4 experiment](#update-used-in-maedas-phase-4-experiment) at
+>   the end of this file.
+
 ---
 
 ## Quick Start
@@ -33,6 +53,22 @@ profile_dataset → get_cleaning_plan → clean_dataset(plan=...) → validate_q
 
 Call `get_cleaning_plan` first to inspect and optionally modify the plan before passing it as a JSON string to `clean_dataset`. Skip `get_cleaning_plan` to let the server auto-generate the plan inline.
 
+> **Update:** the table above lists only the original arguments. All four tools now also
+> accept `run_id` and `artifact_root`, which put every artifact of one MAEDA run under one
+> directory. `profile_dataset`, `clean_dataset` and `validate_quality` also accept
+> `intent`, so quality can be scored on the columns the question actually uses.
+> New return fields: `has_critical_issues` and `quality_contract_version` on
+> `profile_dataset` and `validate_quality`, and `execution_plan` on `clean_dataset`.
+> A fifth MAEDA-facing tool, `health()`, now exists.
+>
+> MAEDA itself does not call `get_cleaning_plan`. It calls `profile_dataset`, then
+> `clean_dataset` (letting the server plan inline), then `validate_quality`.
+>
+> **When is an issue "critical"?** Any one of: the mean null ratio is above 0.10, the
+> duplicate-row ratio is above 0.05, or a schema or type inconsistency is detected.
+> Negative values and outliers do not count. `validate_quality` passes when there are no
+> critical issues.
+
 ---
 
 ## What It Actually Cleans
@@ -47,6 +83,15 @@ Call `get_cleaning_plan` first to inspect and optionally modify the plan before 
 | `deduplicate` | Removes exact or fuzzy duplicate rows | Duplicate rows detected |
 | `handle_outliers` | Clips/flags/removes outliers using quantile/IQR/z-score | IQR outliers detected |
 
+> **Update:** "triggered when" describes the rule-based planner. The LLM planner can
+> decide differently. In MAEDA's phase 4 runs, the gpt-4o planner called
+> `handle_outliers` with `skip_columns: ["revenue", "units", "rep_id"]`, so the injected
+> ×10 revenue values were never clipped. See the note at the end of this file.
+>
+> Each executed step is now also classified by risk. Lossy steps (for example dropping
+> rows or imputing) are `lossy_reversible` by default and become `high_risk` when they
+> remove or change too large a share of the data, or when a confidence gate skips them.
+
 ---
 
 ## Configuration
@@ -58,6 +103,11 @@ Copy `.env.example` to `.env` and set:
 | `PLANNER_MODE` | `rule` | `rule` for deterministic planner, `llm` for LLM-driven |
 | `LLM_MODEL` | `claude-sonnet-4-20250514` | Any model supported by litellm (Claude, GPT-4o, Ollama) |
 | `ANTHROPIC_API_KEY` | — | Required when `PLANNER_MODE=llm` and using Anthropic models |
+
+> **Update:** for an OpenAI model such as `gpt-4o`, set `OPENAI_API_KEY` instead (it is
+> commented out in `.env.example`). Call `health()` to confirm the key was picked up:
+> `llm` appears in `planner_modes_available` only when litellm is installed and a key
+> matching `LLM_MODEL` is present.
 
 ---
 
@@ -106,6 +156,12 @@ Accept: application/json, text/event-stream
 
 MAEDA discovers all four tools automatically via the MCP tool-listing protocol. No additional configuration is required on the server side.
 
+> **Update:** MAEDA's default `DATA_CLEANER_MCP_URL` expects the cleaner on port
+> **8001**, not 8000 (port 8000 is MAEDA's own optional MCP server). Start it with
+> `--port 8001`, or point `DATA_CLEANER_MCP_URL` at the port you chose. The server is
+> single-threaded, so one slow LLM planning call blocks other requests. For parallel
+> runs, start one cleaner process per client.
+
 ---
 
 ## Running Tests
@@ -115,3 +171,27 @@ pytest tests/ -v
 ```
 
 The test suite covers profiling, planning, all cleaning tools, and MCP tool contracts (284 tests).
+
+> **Update:** 512 tests are collected as of 2026-11-17.
+
+---
+
+## Update: used in MAEDA's phase 4 experiment
+
+In November 2026 this server was the cleaning arm of a pre-registered A/B experiment in
+[MAEDA](https://github.com/UrBaneee/MAEDA). It ran at commit `c3639dc` with
+`PLANNER_MODE=llm` (gpt-4o). Full results:
+[MAEDA docs/phase4_results.md](https://github.com/UrBaneee/MAEDA/blob/main/docs/phase4_results.md).
+
+- **It helped.** Forcing cleaning on raised MAEDA's numeric accuracy from 0.067 to
+  0.256 on 119 held-out questions (+0.189, 98.3% CI [+0.114, +0.272]). The gain came
+  from deduplication and imputing missing revenue.
+- **It did not fix the ×10 revenue outliers**, because the LLM planner skipped the
+  numeric columns in `handle_outliers` (see above). That is the main reason the
+  absolute accuracy stays low.
+- **Its auto trigger never fired.** On that dataset the mean null ratio is at most 0.03
+  and the duplicate ratio about 0.02, both under the thresholds, and negative values
+  and outliers are not trigger dimensions. So when MAEDA ran in auto mode, it never
+  cleaned and got none of the gain. Widening the trigger is a contract change and is
+  left for a future round.
+- The data was synthetic: one generated sales table with injected defects.
