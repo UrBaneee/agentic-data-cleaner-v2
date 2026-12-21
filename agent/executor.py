@@ -182,10 +182,6 @@ class PlanExecutor:
         try:
             # ---- Resolve inputs ----
             resolved_inputs = self._resolve_inputs(step, run_state)
-            if self.enforcer:
-                # Steps run on the current version (H5): a skipped step never
-                # registered the version a later step may refer to by name.
-                resolved_inputs["dataset_path"] = run_state.current_dataset_path
 
             # ---- Execute MCP tool ----
             input_path = resolved_inputs.get("dataset_path")
