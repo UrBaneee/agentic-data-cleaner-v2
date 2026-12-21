@@ -7,6 +7,7 @@ import re
 import pandas as pd
 
 from ._utils import AMBIGUOUS_NULLS, ensure_dirs, read_csv, write_json, utc_now
+from .column_stats import add_column_stats
 
 """
 Tool: profiling
@@ -311,6 +312,8 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
                 "abbreviation_casing": bool(abbreviation_casing),
             }
         )
+
+    add_column_stats(df, prof["columns"])
 
     row_count = int(df.shape[0])
     duplicate_mask = df.duplicated(keep="first")

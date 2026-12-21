@@ -23,6 +23,7 @@ from agent.call_context import CURRENT, BudgetExhausted, PlanningFailed
 from agent.llm_provider import LLMProvider
 from agent.planner import CleaningPlanner, _intent_payload
 from agent.skill_registry import SkillRegistry
+from mcp_server.tools.column_stats import STATS_KEYS
 
 logger = logging.getLogger(__name__)
 
@@ -44,14 +45,22 @@ def rule_fallback_allowed() -> bool:
 
 
 def _prompt_copy(report: Dict[str, Any], intent: Dict[str, Any]):
-    """The prompt sees base names only and no timestamps (S14)."""
+    """The prompt sees base names only and no timestamps (S14).
+
+    The descriptive column statistics (C6) stay out until their effect on the
+    plans has been measured.
+    """
     def base(value: Dict[str, Any]) -> Dict[str, Any]:
         out = {k: v for k, v in value.items() if k != "generated_at"}
         if isinstance(out.get("dataset_path"), str):
             out["dataset_path"] = Path(out["dataset_path"]).name
         return out
 
-    return base(report), base(intent) if isinstance(intent, dict) else intent
+    shown = base(report)
+    if isinstance(shown.get("columns"), list):
+        shown["columns"] = [{k: v for k, v in c.items() if k not in STATS_KEYS}
+                            for c in shown["columns"]]
+    return shown, base(intent) if isinstance(intent, dict) else intent
 
 
 class LLMPlanner:

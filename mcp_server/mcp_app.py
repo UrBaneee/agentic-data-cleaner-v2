@@ -648,6 +648,8 @@ def profile_dataset(
         row_count: Number of rows.
         column_count: Number of columns.
         columns: List of per-column stats (name, dtype, null_pct, unique_count, sample_values).
+        column_stats: Per column name, the distribution summaries that apply
+            (numeric_summary, low_frequency_values, format_mismatch).
         quality_issues: List of detected issue strings.
         duplicates: Duplicate row statistics.
         outliers: Outlier row statistics.
@@ -660,6 +662,7 @@ def profile_dataset(
         quality_contract_version: "2".
     """
     try:
+        from mcp_server.tools.column_stats import STATS_KEYS
         from mcp_server.tools.profiling import run as profiling_run
 
         _check_constraints(dataset_path, intent)
@@ -696,11 +699,16 @@ def profile_dataset(
             quality_issues = []
 
         quality = _quality_v2(profile, intent)
+        column_stats = {
+            c["name"]: {k: c[k] for k in STATS_KEYS if k in c}
+            for c in profile.get("columns", []) if any(k in c for k in STATS_KEYS)
+        }
 
         return {
             "row_count": profile.get("row_count", 0),
             "column_count": profile.get("column_count", 0),
             "columns": columns_out,
+            "column_stats": column_stats,
             "quality_issues": quality_issues,
             "duplicates": profile.get("duplicates", {}),
             "outliers": profile.get("outliers", {}),
