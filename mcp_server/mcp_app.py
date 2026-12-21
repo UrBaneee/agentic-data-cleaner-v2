@@ -306,14 +306,15 @@ def _quality_v2(profile: dict, intent: Optional[dict]) -> dict:
 
 def _error_response(error: Exception) -> dict:
     """Standard error envelope so MAEDA always gets parseable JSON."""
-    response = {
+    from agent.contracts.constraints import InvalidConstraints
+    from agent.enforcement import PermissionViolation
+
+    coded = isinstance(error, (InvalidConstraints, PermissionViolation))
+    return {
         "error": True,
-        "error_type": getattr(error, "error_type", None) or type(error).__name__,
+        "error_type": error.error_type if coded else type(error).__name__,
         "message": str(error),
     }
-    if getattr(error, "reason", None):
-        response["reason"] = error.reason
-    return response
 
 
 def _check_constraints(dataset_path: str, intent: Optional[dict]) -> None:
