@@ -110,7 +110,7 @@ def normalize_plan(plan: Dict[str, Any]) -> Dict[str, Any]:
        gate, the dataset_ref chain fix and the response filters all see it.
     2. A data-changing step always produces a new dataset version and a diff,
        whatever the plan said: otherwise the tool runs and its output is
-       silently dropped.
+       silently dropped. It is also reported as mutating the dataset.
 
     Malformed steps are left alone for validate_plan() to reject.
     """
@@ -127,6 +127,7 @@ def normalize_plan(plan: Dict[str, Any]) -> Dict[str, Any]:
         step["mcp_tool"] = tool
         effects = step.get("effects")
         if isinstance(effects, dict):
+            effects["mutates_dataset"] = True
             effects["produces_new_dataset_version"] = True
             effects["produces_diff"] = True
 

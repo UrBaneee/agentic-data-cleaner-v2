@@ -176,6 +176,12 @@ def test_get_cleaning_plan_returns_every_mutating_tool(tmp_path, monkeypatch):
     assert "remove_duplicates" not in [s["mcp_tool"] for s in saved["steps"]]
 
 
+@pytest.mark.parametrize("tool", DATA_MUTATING_TOOLS)
+def test_mutating_step_is_reported_as_mutating(tmp_path, tool):
+    result = _clean(tmp_path, [_step(1, tool, mutates_dataset=False)])
+    assert result["execution_plan"]["steps"][0]["mutates_dataset"] is True
+
+
 def test_normalize_plan_leaves_read_only_and_malformed_steps():
     plan = {"steps": [
         _step(1, "compute_metrics", produces_new_dataset_version=False, produces_diff=False),
