@@ -10,6 +10,7 @@ from agent.contracts.plan import (
     DATA_MUTATING_TOOLS,
     SKIP_CONFIDENCE_GATE,
     SKIP_DEPENDENCY_NOT_MET,
+    SKIP_OTHER,
     Plan,
     normalize_plan,
     validate_plan,
@@ -25,9 +26,11 @@ class PlanExecutor:
     and record everything into a Run Log.
     """
 
-    def __init__(self, mcp_client: MCPClient, debug: bool = False):
+    def __init__(self, mcp_client: MCPClient, debug: bool = False, enforcer=None):
         self.mcp = mcp_client
         self.debug = debug
+        self.enforcer = enforcer  # agent.enforcement.Enforcer, when constraints apply
+        self._permission_blocked: set = set()
 
     def execute(
         self,
@@ -71,6 +74,7 @@ class PlanExecutor:
         )
 
         run_state.mark_started()
+        self._permission_blocked = set()
 
         try:
             for step in plan["steps"]:
@@ -147,14 +151,31 @@ class PlanExecutor:
             return
         # --- end confidence gate ---
 
+        # --- Permissions (K6/K7): after dependencies and the confidence gate ---
+        step_params = dict(step.get("params", {}))
+        before_path = None
+        if self.enforcer and mcp_tool in DATA_MUTATING_TOOLS:
+            before_path = run_state.current_dataset_path
+            narrowed = self.enforcer.narrow(step_id, mcp_tool, step_params, before_path)
+            if narrowed is None:
+                reason = self.enforcer.blocked[-1]["reason"]
+                run_state.skip_step(step_id, reason=f"Not permitted: {reason}", code=SKIP_OTHER)
+                self._permission_blocked.add(step_id)
+                return
+            step_params = narrowed
+
         run_state.start_step(step_id)
 
         try:
             # ---- Resolve inputs ----
             resolved_inputs = self._resolve_inputs(step, run_state)
+            if self.enforcer:
+                # Steps run on the current version (H5): a skipped step never
+                # registered the version a later step may refer to by name.
+                resolved_inputs["dataset_path"] = run_state.current_dataset_path
 
             # ---- Execute MCP tool ----
-            tool_params = dict(step.get("params", {}))
+            tool_params = step_params
             tool_params["run_dir"] = step.get("artifacts", {}).get(
                 "run_dir", run_state.run_dir)  # ✅ 关键：把 run_dir 传给 client
 
@@ -226,6 +247,10 @@ class PlanExecutor:
 
         except Exception as e:
             self._handle_step_error(step, e, run_state)
+
+        # Outside the try: a violation fails the whole call, not just the step.
+        if before_path and run_state.current_dataset_path != before_path:
+            self.enforcer.observe(mcp_tool, before_path, run_state.current_dataset_path)
 
     # =========================
     # Input / Output Handling
@@ -332,6 +357,10 @@ class PlanExecutor:
 
     def _dependencies_satisfied(self, step: Dict[str, Any], run_state: RunState) -> bool:
         for dep in step.get("depends_on", []):
+            # A step skipped for lack of permission does not hold back the
+            # steps after it (K7); they run on the current version.
+            if dep in self._permission_blocked:
+                continue
             if not run_state.step_succeeded(dep):
                 # If the dependency was non-blocking (continue_with_warning) and it
                 # failed or was skipped, don't block the current step — it just means

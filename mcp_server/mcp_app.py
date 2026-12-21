@@ -304,11 +304,26 @@ def _quality_v2(profile: dict, intent: Optional[dict]) -> dict:
 
 def _error_response(error: Exception) -> dict:
     """Standard error envelope so MAEDA always gets parseable JSON."""
-    return {
+    response = {
         "error": True,
-        "error_type": type(error).__name__,
+        "error_type": getattr(error, "error_type", None) or type(error).__name__,
         "message": str(error),
     }
+    if getattr(error, "reason", None):
+        response["reason"] = error.reason
+    return response
+
+
+def _check_constraints(dataset_path: str, intent: Optional[dict]) -> None:
+    """K5: validate before anything is planned, run or written."""
+    from agent.contracts.constraints import has_constraints, validate_constraints
+
+    if not has_constraints(intent):
+        return
+    from mcp_server.tools._utils import _READERS, read_raw
+    reader = _READERS.get(Path(dataset_path).suffix.lower())
+    frame = reader(dataset_path) if reader else read_raw(dataset_path)
+    validate_constraints(intent, [str(c) for c in frame.columns])
 
 
 def _ingest(dataset_path: str, run_dir: str) -> str:
@@ -596,6 +611,7 @@ async def profile_dataset(
     try:
         from mcp_server.tools.profiling import run as profiling_run
 
+        _check_constraints(dataset_path, intent)
         run_dir = _resolve_run_dir("profile", run_id, artifact_root)
         csv_path = _ingest(dataset_path, run_dir)
         result = profiling_run(dataset_path=csv_path, params={}, run_dir=run_dir)
@@ -870,6 +886,7 @@ async def clean_dataset(
             except json.JSONDecodeError as exc:
                 return _error_response(ValueError(f"plan must be valid JSON: {exc}"))
 
+        _check_constraints(dataset_path, intent)
         run_root = _resolve_run_dir("mcp", run_id, artifact_root)
         scope_columns = _resolve_scope(intent)[0]
 
@@ -1072,7 +1089,7 @@ async def clean_dataset(
             total_rounds=int(changes_summary.get("total_rounds", 1) or 1),
         )
 
-        return {
+        response = {
             "execution_contract_version": _EXECUTION_CONTRACT_VERSION,
             "cleaned_path": cleaned_path,
             "changes_summary": changes_summary,
@@ -1090,6 +1107,9 @@ async def clean_dataset(
             "output_bytes": output_bytes,
             "scope_fingerprint": _scope_fingerprint(scope_columns),
         }
+        if "constraint_enforcement" in summary:
+            response["constraint_enforcement"] = summary["constraint_enforcement"]
+        return response
 
     except Exception as e:
         logger.error("clean_dataset failed: %s", e, exc_info=True)
@@ -1138,6 +1158,7 @@ async def validate_quality(
         from mcp_server.tools.profiling import run as profiling_run
         import pandas as pd
 
+        _check_constraints(dataset_path, intent)
         run_dir = _resolve_run_dir("validate_quality", run_id, artifact_root)
         csv_path = _ingest(dataset_path, run_dir)
         result = profiling_run(dataset_path=csv_path, params={}, run_dir=run_dir)
