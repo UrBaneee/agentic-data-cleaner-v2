@@ -892,7 +892,8 @@ async def clean_dataset(
     Returns:
         call_protocol_version: "1", with request_sha256, replayed,
             cleaner_build, planner_config_fingerprint, semantic_no_change,
-            row_map (null) and llm_usage. With CLEANER_STRICT_RUN_ID=1 a
+            row_map ({path, sha256, kind}, or null when the rows cannot be
+            told apart) and llm_usage. With CLEANER_STRICT_RUN_ID=1 a
             repeated run_id replays the stored response, or fails with
             run_in_progress, run_id_in_use or run_incomplete.
         cleaned_path: Absolute path to the cleaned CSV file.
@@ -1226,7 +1227,7 @@ def _run_clean(dataset_path: str, preset_plan: Optional[dict], planner_mode: str
         "output_bytes": output_bytes,
         "scope_fingerprint": _scope_fingerprint(scope_columns),
         "semantic_no_change": _same_content(original_csv, cleaned_path),
-        "row_map": None,  # C3
+        "row_map": summary.get("row_map"),
     }
     if "constraint_enforcement" in summary:
         response["constraint_enforcement"] = summary["constraint_enforcement"]

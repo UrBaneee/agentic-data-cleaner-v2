@@ -105,7 +105,7 @@ def test_response_keys_usage_and_prompt_copy(tmp_path, csv, stub):
     result = _clean(tmp_path, csv)
     assert result["call_protocol_version"] == "1" and result["replayed"] is False
     assert result["llm_usage"] == USAGE_ONE
-    assert result["row_map"] is None and result["semantic_no_change"] is False
+    assert result["row_map"]["kind"] == "identity" and result["semantic_no_change"] is False
     assert len(result["request_sha256"]) == 64
     assert len(result["planner_config_fingerprint"]) == 64
     assert set(result["cleaner_build"]) == {"commit", "dirty", "code_sha256"}
@@ -126,7 +126,7 @@ def test_response_keys_usage_and_prompt_copy(tmp_path, csv, stub):
     assert status["result_sha256"] == hashlib.sha256(stored).hexdigest()
     assert status["output_sha256"] == result["output_sha256"]
     assert status["input_sha256"] == result["input_sha256"]
-    assert status["row_map_sha256"] is None
+    assert status["row_map_sha256"] == result["row_map"]["sha256"]
 
 
 def test_budget_is_the_timeout_and_zero_never_calls(tmp_path, csv, stub):

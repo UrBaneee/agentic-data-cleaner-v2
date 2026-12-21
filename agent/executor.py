@@ -35,10 +35,12 @@ class PlanExecutor:
     and record everything into a Run Log.
     """
 
-    def __init__(self, mcp_client: MCPClient, debug: bool = False, enforcer=None):
+    def __init__(self, mcp_client: MCPClient, debug: bool = False, enforcer=None,
+                 row_tracker=None):
         self.mcp = mcp_client
         self.debug = debug
         self.enforcer = enforcer  # agent.enforcement.Enforcer, when constraints apply
+        self.row_tracker = row_tracker  # agent.row_map.RowTracker
         self._permission_blocked: set = set()
 
     def execute(
@@ -174,6 +176,8 @@ class PlanExecutor:
             step_params = narrowed
 
         run_state.start_step(step_id)
+        version_before = run_state.current_dataset_path
+        input_path = alignment = None
 
         try:
             # ---- Resolve inputs ----
@@ -184,6 +188,7 @@ class PlanExecutor:
                 resolved_inputs["dataset_path"] = run_state.current_dataset_path
 
             # ---- Execute MCP tool ----
+            input_path = resolved_inputs.get("dataset_path")
             tool_params = step_params
             tool_params["version_label"] = _version_label(step, run_state)
             tool_params["run_dir"] = step.get("artifacts", {}).get(
@@ -221,6 +226,8 @@ class PlanExecutor:
                 inputs=resolved_inputs,
                 params=tool_params
             )
+            if isinstance(result, dict):  # large; not for the run log
+                alignment = result.pop("row_alignment", None)
 
             # ✅ NEW: merge extract_patterns → profile.issues.patterns
             if step["mcp_tool"] == "extract_patterns":
@@ -256,6 +263,10 @@ class PlanExecutor:
 
         except Exception as e:
             self._handle_step_error(step, e, run_state)
+
+        if self.row_tracker and run_state.current_dataset_path != version_before:
+            self.row_tracker.observe(mcp_tool, _version_label(step, run_state), input_path,
+                                     run_state.current_dataset_path, alignment)
 
         # Outside the try: a violation fails the whole call, not just the step.
         if before_path and run_state.current_dataset_path != before_path:

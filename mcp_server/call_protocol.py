@@ -135,4 +135,5 @@ def commit(run_root: Path, run_id: str, response: Dict[str, Any]) -> None:
     write_status(run_root, "completed", run_id, response["request_sha256"],
                  result_sha256=sha256_bytes(data),
                  input_sha256=response.get("input_sha256"),
-                 output_sha256=response.get("output_sha256"))
+                 output_sha256=response.get("output_sha256"),
+                 row_map_sha256=(response.get("row_map") or {}).get("sha256"))

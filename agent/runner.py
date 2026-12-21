@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 
 from agent.contracts.constraints import has_constraints, validate_constraints
 from agent.enforcement import Enforcer
+from agent.row_map import RowTracker
 from mcp_server.tools._utils import read_raw
 from agent.contracts.plan import DEFAULT_GLOBAL_CONSTRAINTS, normalize_plan
 from agent.executor import PlanExecutor
@@ -292,12 +293,15 @@ def run_two_stage(
     if not profiling_report:
         raise RuntimeError("Stage1 did not produce profiling_report.")
 
+    row_tracker = RowTracker(dataset_path)
+    executor = PlanExecutor(mcp_client=mcp, row_tracker=row_tracker)
+
     # Constraint contract "1": the key's presence turns enforcement on.
     enforcer = None
     if has_constraints(intent):
         block = validate_constraints(intent, list(read_raw(dataset_path).columns))
         enforcer = Enforcer(block, dataset_path, str(run_root_path / "constraints"))
-        executor = PlanExecutor(mcp_client=mcp, enforcer=enforcer)
+        executor = PlanExecutor(mcp_client=mcp, enforcer=enforcer, row_tracker=row_tracker)
 
     # -------------------------
     # Stage 2: build + execute (with multi-round feedback loop)
@@ -467,6 +471,9 @@ def run_two_stage(
         enforcer.verify_output(final_dataset_path or dataset_path)
         constraint_enforcement = enforcer.report()
 
+    row_map = row_tracker.write(final_dataset_path or dataset_path,
+                                run_root_path / "row_map.json")
+
     manifest_path = _write_manifest(
         run_root_path=run_root_path,
         run_dir_1=run_dir_1,
@@ -499,6 +506,7 @@ def run_two_stage(
         # it, for the MCP layer to build a top-level execution_plan field
         # from (#17's target state, parallel to executed_steps/changes_summary).
         "plan2": plan2,
+        "row_map": row_map,
         **({"constraint_enforcement": constraint_enforcement} if enforcer else {}),
         "planner_mode_requested": mode,
         "planner_mode_used": planner_mode_used,

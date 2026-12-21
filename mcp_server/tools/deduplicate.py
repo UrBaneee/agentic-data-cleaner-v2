@@ -48,7 +48,18 @@ Side effects:
 """
 
 
-def _fuzzy_dedup(df, subset, threshold, max_comparisons):
+def _duplicate_of(frame, subset, kept):
+    """[removed row, kept row it matched] pairs, or None when that cannot be told."""
+    keys = frame.groupby(list(subset or frame.columns), dropna=False, sort=False).ngroup().to_numpy()
+    first = {}
+    for row in kept:
+        first.setdefault(int(keys[row]), row)
+    pairs = [[row, first.get(int(keys[row]))]
+             for row in sorted(set(range(len(frame))) - set(kept))]
+    return None if any(other is None for _, other in pairs) else pairs
+
+
+def _fuzzy_dedup(df, subset, threshold, max_comparisons, matches=None):
     """
     Perform fuzzy deduplication using rapidfuzz.
     Returns (deduplicated_df, groups_merged).
@@ -126,6 +137,12 @@ def _fuzzy_dedup(df, subset, threshold, max_comparisons):
         else:
             keep_mask.append(False)
             groups_merged += 1
+    if matches is not None:
+        first = {}
+        for i in range(len(df)):
+            kept_row = first.setdefault(find(i), i)
+            if kept_row != i:
+                matches.append([i, kept_row])
 
     # Index deliberately NOT reset: run() reads it to tell generate_diff which
     # before-row each survivor came from (附录 CT.7). write_csv writes
@@ -149,6 +166,8 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
     df = typed_view(raw)  # rows are compared by value, written as original text
 
     method = params.get("method", "exact")
+    groups = None  # per row: the group of rows treated as the same record
+    match = "exact"
     rows_before = len(df)
     groups_merged = 0
     fell_back = False
@@ -163,7 +182,10 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
         threshold = int(params.get("threshold", 92))
         max_comparisons = int(params.get("max_comparisons", 50000))
 
-        df2, groups_merged, fell_back = _fuzzy_dedup(df, subset, threshold, max_comparisons)
+        fuzzy_matches: list = []
+        df2, groups_merged, fell_back = _fuzzy_dedup(
+            df, subset, threshold, max_comparisons, fuzzy_matches)
+        groups, match = fuzzy_matches, "fuzzy"
         if fell_back:
             # rapidfuzz not installed, fall back to exact
             subset_list = subset if subset else None
@@ -171,7 +193,7 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
                 df2 = df.drop_duplicates(subset=subset_list, keep="first")
             else:
                 df2 = df.drop_duplicates(keep="first")
-            method = "exact"
+            method, match, groups = "exact", "exact", None
             warning_msg = "rapidfuzz not installed; falling back to exact deduplication"
     else:
         # Default: exact
@@ -209,8 +231,18 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
     if warning_msg:
         change_summary["warning"] = warning_msg
 
-    return {
+    result = {
         "output_dataset_path": output_dataset_path,
         "diff_path": diff["diff_path"],
         "change_summary": change_summary,
     }
+    if params.get("version_label"):  # run by the executor: feed the row map
+        kept = [int(i) for i in df2.index]
+        if groups is None:
+            subset = params.get("subset")
+            frame = raw if params.get("raw_text_compare") else df
+            groups = _duplicate_of(frame, subset, kept)
+            match = "subset" if subset and not params.get("raw_text_compare") else "exact"
+        result["row_alignment"] = {"kept": kept, "reason": "duplicate",
+                                   "match": match, "duplicate_of": groups}
+    return result

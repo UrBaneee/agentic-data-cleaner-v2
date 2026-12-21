@@ -252,10 +252,14 @@ def run(dataset_path: str, run_dir: str, params: Optional[Dict[str, Any]] = None
         "columns_processed": columns_processed,
     }
 
-    return {
+    result = {
         "output_dataset_path": str(out_path),
         "diff_path": str(diff_path),
         "report_path": report_path,
         "skipped_columns": skipped_cols,
         "change_summary": change_summary,
     }
+    if params.get("version_label") and action == "remove":
+        result["row_alignment"] = {"kept": before_row_positions, "reason": "outlier",
+                                   "match": None, "duplicate_of": []}
+    return result
