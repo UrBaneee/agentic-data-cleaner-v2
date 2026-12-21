@@ -66,7 +66,9 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
         # that contain a mix of date formats (e.g. ISO + DD/MM/YYYY + long-form).
         # dayfirst kwarg controls how ambiguous dates like "01/02/2024" are parsed.
         parsed = df[col].apply(
-            lambda v: pd.to_datetime(v, dayfirst=dayfirst, errors="coerce")
+            # A year-first date (2022-06-01) is never day-first
+            lambda v: pd.to_datetime(
+                v, dayfirst=dayfirst and not re.match(r"^\s*\d{4}", str(v)), errors="coerce")
             if pd.notna(v) else pd.NaT
         )
         # Format successfully-parsed values; a failed parse keeps its text

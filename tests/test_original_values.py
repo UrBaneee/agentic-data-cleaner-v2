@@ -104,3 +104,11 @@ def test_tsv_ingest_keeps_text(tmp_path):
     path.write_text("code\tregion\n00123\tNA\n")
     out = ingest_dataset(str(path), str(tmp_path / "out"))
     assert read_raw(out).values.tolist() == [["00123", "NA"]]
+
+
+def test_year_first_dates_are_not_swapped_in_a_dayfirst_column(tmp_path):
+    path = tmp_path / "in.csv"
+    pd.DataFrame({"d": ["2022-06-01", "2024/03/04", "13/02/2024"]}).to_csv(path, index=False)
+    res = normalize_dates.run(str(path), {"date_columns": ["d"], "dayfirst_columns": ["d"]},
+                              str(tmp_path / "run"))
+    assert _out(res)["d"].tolist() == ["2022-06-01", "2024-03-04", "2024-02-13"]
