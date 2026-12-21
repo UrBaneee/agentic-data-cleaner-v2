@@ -15,12 +15,19 @@ Internal tools (5):
     normalize_schema, handle_missing, deduplicate,
     handle_outliers, extract_patterns
 
+Startup convention (call protocol "1"):
+    one server process per artifact_root; a formal service starts from its own
+    work tree, so that cleaner_build reports commit and dirty.
+    CLEANER_STRICT_RUN_ID=1       a repeated run_id replays or is refused
+    CLEANER_NO_RULE_FALLBACK=1    a failed LLM plan is planning_failed
+
 Usage:
     python -m mcp_server.mcp_app          # stdio transport (default)
     mcp dev mcp_server/mcp_app.py         # MCP Inspector for debugging
 """
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import logging
@@ -57,7 +64,9 @@ if _PROJECT_ROOT not in sys.path:
 # ---------------------------------------------------------------------------
 mcp = FastMCP("agentic-data-cleaner")
 
+from agent.call_context import CURRENT, CallContext, PlanningFailed  # noqa: E402
 from agent.contracts.constraints import CONSTRAINT_CONTRACT_VERSION  # noqa: E402
+from mcp_server import call_protocol  # noqa: E402
 
 
 # ===================================================================
@@ -71,7 +80,7 @@ class InvalidRunIdError(ValueError):
 _RUN_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 
 
-def _resolve_run_dir(label: str, run_id: str = "", artifact_root: str = "") -> str:
+def _run_dir_path(label: str, run_id: str = "", artifact_root: str = "") -> Path:
     """
     附录 D C3 / 定案 #16: MAEDA passes run_id + artifact_root so a whole
     pipeline run gets one independent, absolute-path artifact tree (needed
@@ -97,7 +106,11 @@ def _resolve_run_dir(label: str, run_id: str = "", artifact_root: str = "") -> s
     else:
         auto_id = f"run_{label}_{int(time.time())}_{uuid.uuid4().hex[:6]}"
         run_dir = (Path.cwd() / "artifacts" / "runs" / auto_id).resolve()
+    return run_dir
 
+
+def _resolve_run_dir(label: str, run_id: str = "", artifact_root: str = "") -> str:
+    run_dir = _run_dir_path(label, run_id, artifact_root)
     run_dir.mkdir(parents=True, exist_ok=True)
     return str(run_dir)
 
@@ -121,6 +134,12 @@ def _sha256_file(path: str) -> Optional[str]:
         return h.hexdigest()
     except OSError:
         return None
+
+
+def _same_content(input_csv: str, output_path: str) -> bool:
+    """S13: same columns in the same order, same rows, same text in every cell."""
+    from mcp_server.tools._utils import read_raw
+    return bool(output_path) and read_raw(input_csv).equals(read_raw(output_path))
 
 
 def _file_size(path: str) -> Optional[int]:
@@ -309,12 +328,39 @@ def _error_response(error: Exception) -> dict:
     from agent.contracts.constraints import InvalidConstraints
     from agent.enforcement import PermissionViolation
 
-    coded = isinstance(error, (InvalidConstraints, PermissionViolation))
-    return {
+    coded = isinstance(error, (InvalidConstraints, PermissionViolation, PlanningFailed))
+    response = {
         "error": True,
         "error_type": error.error_type if coded else type(error).__name__,
         "message": str(error),
     }
+    if isinstance(error, PlanningFailed):
+        response["reason"] = error.reason
+    return response
+
+
+def _gated(tool):
+    """Run a blocking tool behind the serial gate. An error after a model call
+    carries the usage and identity keys (S10)."""
+
+    @functools.wraps(tool)
+    async def wrapper(*args, **kwargs):
+        def job():
+            context = CallContext()
+            token = CURRENT.set(context)
+            try:
+                result = tool(*args, **kwargs)
+            finally:
+                CURRENT.reset(token)
+            if result.get("error") and (context.usage.calls
+                                        or result.get("error_type") == "planning_failed"):
+                result.update(call_protocol.server_identity(),
+                              llm_usage=context.usage.as_dict())
+            return result
+
+        return await call_protocol.submit(job)
+
+    return wrapper
 
 
 def _check_constraints(dataset_path: str, intent: Optional[dict]) -> None:
@@ -573,7 +619,8 @@ def _risk_tier_for_step(
 # ===================================================================
 
 @mcp.tool()
-async def profile_dataset(
+@_gated
+def profile_dataset(
     dataset_path: str,
     run_id: str = "",
     artifact_root: str = "",
@@ -632,6 +679,7 @@ async def profile_dataset(
                 "name": name,
                 "dtype": col_info.get("inferred_type", "unknown"),
                 "null_pct": round(col_info.get("null_ratio", 0.0) * 100, 2),
+                "null_ratio": col_info.get("null_ratio", 0.0),  # 0-1, unrounded (S17)
                 "unique_count": int(s.nunique(dropna=True)) if s is not None else 0,
                 "sample_values": col_info.get("example_values", []),
             })
@@ -672,7 +720,8 @@ async def profile_dataset(
 # ===================================================================
 
 @mcp.tool()
-async def get_cleaning_plan(
+@_gated
+def get_cleaning_plan(
     dataset_path: str,
     planner_mode: str = "rule",
     run_id: str = "",
@@ -811,6 +860,7 @@ async def clean_dataset(
     run_id: str = "",
     artifact_root: str = "",
     intent: Optional[dict] = None,
+    planning_budget_s: Optional[float] = None,
 ) -> dict:
     """Run the full cleaning pipeline on a dataset.
 
@@ -834,8 +884,17 @@ async def clean_dataset(
             scope_fingerprint). Drives U.5's risk-tier column_scope check
             and (rule planner only, see 附录 R.4) is currently unused by
             the two intent stubs in agent/planner.py.
+        planning_budget_s: Seconds, counted from receipt of the request, for
+            LLM planning; each model call gets what is left as its timeout.
+            <= 0 fails with planning_failed without calling the model. None
+            means no budget. Ignored by rule planning.
 
     Returns:
+        call_protocol_version: "1", with request_sha256, replayed,
+            cleaner_build, planner_config_fingerprint, semantic_no_change,
+            row_map (null) and llm_usage. With CLEANER_STRICT_RUN_ID=1 a
+            repeated run_id replays the stored response, or fails with
+            run_in_progress, run_id_in_use or run_incomplete.
         cleaned_path: Absolute path to the cleaned CSV file.
         changes_summary: Summary of all cleaning operations performed.
         rows_affected: abs(original_rows - cleaned_rows) — row-count delta
@@ -876,11 +935,8 @@ async def clean_dataset(
             U.3) — must match the fingerprint from this round's
             profile_dataset/validate_quality calls, including re-profile.
     """
+    received = time.monotonic()
     try:
-        from agent.contracts.plan import DATA_MUTATING_TOOLS
-        from agent.runner import run_two_stage
-        import pandas as pd
-
         # Parse preset plan if provided
         preset_plan = None
         if plan:
@@ -889,234 +945,292 @@ async def clean_dataset(
             except json.JSONDecodeError as exc:
                 return _error_response(ValueError(f"plan must be valid JSON: {exc}"))
 
+        mode = planner_mode or os.getenv("PLANNER_MODE", "rule")
+        run_root = _run_dir_path("mcp", run_id, artifact_root)
+        if not Path(dataset_path).is_file():
+            raise FileNotFoundError(f"Dataset not found: {dataset_path}")
+        ids = call_protocol.request_identity(
+            tool="clean_dataset", source_sha256=_sha256_file(dataset_path),
+            dataset_path=dataset_path, plan=plan, planner_mode=mode,
+            max_rounds=max_rounds, intent=intent,
+            execution_contract_version=_EXECUTION_CONTRACT_VERSION)
+
+        strict = bool(run_id) and call_protocol.strict_run_id()
+        if strict:
+            answered = call_protocol.lookup(run_root, ids, _sha256_file)
+            if answered is not None:
+                return answered
+        if (mode == "llm" and preset_plan is None
+                and planning_budget_s is not None and planning_budget_s <= 0):
+            # refused before anything starts: no record is made
+            return {**_error_response(PlanningFailed("budget_exhausted",
+                                                     "no planning budget left")),
+                    **ids, "llm_usage": CallContext().usage.as_dict()}
         _check_constraints(dataset_path, intent)
-        run_root = _resolve_run_dir("mcp", run_id, artifact_root)
-        scope_columns = _resolve_scope(intent)[0]
+        # no await between the lookup and this entry
+        release = call_protocol.register(run_root, ids["request_sha256"]) if strict else None
 
-        summary = run_two_stage(
-            dataset_path=dataset_path,
-            run_root=run_root,
-            planner_mode=planner_mode,
-            max_rounds=max_rounds,
-            preset_plan=preset_plan,
-            intent=intent,
-        )
+        def job() -> dict:
+            run_root.mkdir(parents=True, exist_ok=True)
+            call_protocol.write_status(run_root, "running", run_id, ids["request_sha256"])
+            context = CallContext(
+                None if planning_budget_s is None else received + planning_budget_s)
+            token = CURRENT.set(context)
+            try:
+                response = _run_clean(dataset_path, preset_plan, mode, max_rounds,
+                                      str(run_root), intent)
+            except Exception as e:
+                logger.error("clean_dataset failed: %s", e, exc_info=True)
+                response = _error_response(e)
+            finally:
+                CURRENT.reset(token)
+            usage = {**ids, "llm_usage": context.usage.as_dict()}
+            response = {**response, **usage}
+            try:
+                call_protocol.commit(run_root, run_id, response)
+            except (OSError, TypeError, ValueError) as e:  # the mark stays "running"
+                logger.error("could not store the result: %s", e, exc_info=True)
+                return {**_error_response(e), **usage}
+            return response
 
-        cleaned_path = summary.get("final_dataset_path", "")
-        if cleaned_path:
-            cleaned_path = str(Path(cleaned_path).resolve())
-
-        # --- Compute rows_affected ---
-        from mcp_server.tools._utils import ingest_dataset
-        original_csv = ingest_dataset(
-            dataset_path,
-            output_dir=str(Path(run_root) / "tmp_ingest"),
-        )
-        try:
-            original_rows = len(pd.read_csv(original_csv))
-        except Exception:
-            original_rows = 0
-        try:
-            cleaned_rows = len(pd.read_csv(cleaned_path)) if cleaned_path else 0
-        except Exception:
-            cleaned_rows = 0
-
-        rows_affected = abs(original_rows - cleaned_rows)
-
-        # --- Self-computed content hashes (定案 #16; cleaner has no other
-        # source of truth for "did the output actually change") ---
-        input_sha256 = _sha256_file(original_csv)
-        output_sha256 = _sha256_file(cleaned_path)
-        output_bytes = _file_size(cleaned_path)
-
-        # --- Build changes_summary from scorecard + manifest ---
-        changes_summary = {}
-        manifest_path = summary.get("manifest_path", "")
-        if manifest_path and Path(manifest_path).exists():
-            manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
-            scorecard_path = manifest.get("scorecard_path", "")
-            if scorecard_path and Path(scorecard_path).exists():
-                scorecard = json.loads(Path(scorecard_path).read_text(encoding="utf-8"))
-                changes_summary["overall_score"] = scorecard.get("overall_score_0to1", None)
-                changes_summary["metrics"] = scorecard.get("metrics", {})
-            changes_summary["data_versions"] = manifest.get("data_versions", [])
-            changes_summary["diff_paths"] = manifest.get("diff_paths", [])
-
-        changes_summary["total_rounds"] = summary.get("total_rounds", 1)
-        changes_summary["plan_steps"] = summary.get("plan2_steps_count", 0)
-        changes_summary["needs_review_count"] = summary.get("needs_review_count", 0)
-
-        # --- Extract executed_steps from run_log_stage2 ---
-        executed_steps = []
-        # step_id -> {"status", "skip_reason"}: feeds U.5 rule 4 (confidence
-        # gate) below. step_id -> diff_path/diff content: feeds U.5/U.6's
-        # impact numbers and rollback_ref. Populated from the same run_log
-        # read as executed_steps, so one parse serves both.
-        step_status_by_id: dict = {}
-        diff_path_by_step: dict = {}
-        diff_by_step: dict = {}
-        # 附录 CF.5: 1 once a stage-2 run log has been parsed, 0 if none was
-        # readable — feeds impact.rounds_counted so a caller can tell "no
-        # impact" from "impact not measurable".
-        rounds_counted = 0
-        try:
-            if manifest_path and Path(manifest_path).exists():
-                manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
-                run_log_stage2_path = manifest.get("run_log_stage2_path", "")
-                if run_log_stage2_path and Path(run_log_stage2_path).exists():
-                    run_log = json.loads(
-                        Path(run_log_stage2_path).read_text(encoding="utf-8")
-                    )
-                    rounds_counted = 1
-                    # Build a step_id -> mcp_tool map from the plan embedded in the run log
-                    step_id_to_tool: dict = {}
-                    plan_in_log = run_log.get("plan") or {}
-                    for plan_step in plan_in_log.get("steps", []):
-                        sid = plan_step.get("step_id", "")
-                        tool = plan_step.get("mcp_tool", "")
-                        if sid and tool:
-                            step_id_to_tool[sid] = tool
-
-                    for d in run_log.get("diffs", []):
-                        sid = d.get("step_id", "")
-                        dp = d.get("diff_path", "")
-                        if not sid or not dp:
-                            continue
-                        diff_path_by_step[sid] = dp
-                        try:
-                            diff_by_step[sid] = json.loads(Path(dp).read_text(encoding="utf-8"))
-                        except Exception:
-                            pass
-
-                    for step in run_log.get("steps", []):
-                        step_id = step.get("step_id", "")
-                        status = step.get("status", "")
-                        skip_reason = step.get("skip_reason")
-                        step_status_by_id[step_id] = {
-                            "status": status,
-                            "skip_reason": skip_reason,
-                            "skip_code": step.get("skip_code"),
-                        }
-
-                        # Resolve operation name: prefer plan map, fall back to
-                        # stripping the "step_" prefix from step_id
-                        operation = step_id_to_tool.get(step_id, "")
-                        if not operation:
-                            operation = (
-                                step_id[len("step_"):] if step_id.startswith("step_") else step_id
-                            )
-
-                        if operation not in DATA_MUTATING_TOOLS:
-                            continue
-
-                        if status == "succeeded":
-                            step_diff = diff_by_step.get(step_id)
-                            executed_steps.append({
-                                "operation": operation,
-                                "status": "executed",
-                                # 附录 CF.5: this was hard-coded 0 — a field
-                                # that could never report anything. Same
-                                # definition as the top-level rows_affected
-                                # (|row-count delta|), applied to this step's
-                                # diff; still 0 when the step wrote no diff.
-                                "rows_affected": _rows_affected_from_diff(step_diff),
-                                "impact": _impact_from_diff(step_diff),
-                            })
-                        elif status == "skipped":
-                            entry: dict = {
-                                "operation": operation,
-                                "status": "skipped",
-                            }
-                            if skip_reason:
-                                entry["reason"] = skip_reason
-                            executed_steps.append(entry)
-                        elif status == "failed":
-                            executed_steps.append({
-                                "operation": operation,
-                                "status": "failed",
-                            })
-        except Exception:
-            executed_steps = []
-            rounds_counted = 0
-
-        # --- execution_plan: the plan actually used, #17's target-state
-        # field, parallel to changes_summary (results) and executed_steps
-        # (outcomes). Unlike executed_steps this is NOT filtered to
-        # DATA_MUTATING_TOOLS -- it's meant as the full audit trail of what was
-        # planned, profiling/report steps included. ---
-        plan2 = summary.get("plan2") or {}
-        execution_plan_steps = []
-        for step in plan2.get("steps", []):
-            sid = step.get("step_id")
-            tool = step.get("mcp_tool")
-            decision = step.get("decision") or {}
-            confidence = decision.get("confidence")
-            status_info = step_status_by_id.get(sid, {})
-
-            lineage = _risk_tier_for_step(
-                tool=tool,
-                params=step.get("params") or {},
-                diff=diff_by_step.get(sid),
-                diff_path=diff_path_by_step.get(sid),
-                scope_columns=scope_columns,
-                confidence=confidence,
-                step_status=status_info.get("status", ""),
-                skip_reason=status_info.get("skip_reason"),
-            )
-
-            execution_plan_steps.append({
-                "step_id": sid,
-                "mcp_tool": tool,
-                "rationale": decision.get("why"),
-                "risk_level": decision.get("risk_level"),
-                "confidence": confidence,
-                "mutates_dataset": (step.get("effects") or {}).get("mutates_dataset", False),
-                **lineage,
-                **_execution_status_for_step(status_info),
-            })
-
-        execution_plan = {
-            "plan_id": plan2.get("plan_id"),
-            "planner_mode_requested": summary.get("planner_mode_requested", planner_mode),
-            "planner_mode_used": summary.get("planner_mode_used"),
-            "planner_fallback_reason": summary.get("planner_fallback_reason"),
-            "steps": execution_plan_steps,
-        }
-
-        # 附录 CF.5 / CG.4: additive top-level impact. rows_affected keeps
-        # its frozen meaning above; this is where a caller finds out what
-        # actually changed inside the rows that stayed.
-        impact = _aggregate_impact(
-            list(diff_by_step.values()),
-            rounds_counted=rounds_counted,
-            total_rounds=int(changes_summary.get("total_rounds", 1) or 1),
-        )
-
-        response = {
-            "execution_contract_version": _EXECUTION_CONTRACT_VERSION,
-            "cleaned_path": cleaned_path,
-            "changes_summary": changes_summary,
-            "rows_affected": rows_affected,
-            "impact": impact,
-            "original_rows": original_rows,
-            "cleaned_rows": cleaned_rows,
-            "run_root": run_root,
-            "manifest_path": manifest_path,
-            "executed_steps": executed_steps,
-            "needs_review": summary.get("needs_review_count", 0) > 0,
-            "execution_plan": execution_plan,
-            "input_sha256": input_sha256,
-            "output_sha256": output_sha256,
-            "output_bytes": output_bytes,
-            "scope_fingerprint": _scope_fingerprint(scope_columns),
-        }
-        if "constraint_enforcement" in summary:
-            response["constraint_enforcement"] = summary["constraint_enforcement"]
-        return response
+        return await call_protocol.submit(job, release)
 
     except Exception as e:
         logger.error("clean_dataset failed: %s", e, exc_info=True)
         return _error_response(e)
+
+
+def _run_clean(dataset_path: str, preset_plan: Optional[dict], planner_mode: str,
+               max_rounds: int, run_root: str, intent: Optional[dict]) -> dict:
+    """The cleaning pipeline itself, on the worker thread. Raises on failure."""
+    from agent.contracts.plan import DATA_MUTATING_TOOLS
+    from agent.runner import run_two_stage
+    import pandas as pd
+
+    scope_columns = _resolve_scope(intent)[0]
+
+    summary = run_two_stage(
+        dataset_path=dataset_path,
+        run_root=run_root,
+        planner_mode=planner_mode,
+        max_rounds=max_rounds,
+        preset_plan=preset_plan,
+        intent=intent,
+    )
+
+    cleaned_path = summary.get("final_dataset_path", "")
+    if cleaned_path:
+        cleaned_path = str(Path(cleaned_path).resolve())
+
+    # --- Compute rows_affected ---
+    from mcp_server.tools._utils import ingest_dataset
+    original_csv = ingest_dataset(
+        dataset_path,
+        output_dir=str(Path(run_root) / "tmp_ingest"),
+    )
+    try:
+        original_rows = len(pd.read_csv(original_csv))
+    except Exception:
+        original_rows = 0
+    try:
+        cleaned_rows = len(pd.read_csv(cleaned_path)) if cleaned_path else 0
+    except Exception:
+        cleaned_rows = 0
+
+    rows_affected = abs(original_rows - cleaned_rows)
+
+    # --- Self-computed content hashes (定案 #16; cleaner has no other
+    # source of truth for "did the output actually change") ---
+    input_sha256 = _sha256_file(original_csv)
+    output_sha256 = _sha256_file(cleaned_path)
+    output_bytes = _file_size(cleaned_path)
+
+    # --- Build changes_summary from scorecard + manifest ---
+    changes_summary = {}
+    manifest_path = summary.get("manifest_path", "")
+    if manifest_path and Path(manifest_path).exists():
+        manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+        scorecard_path = manifest.get("scorecard_path", "")
+        if scorecard_path and Path(scorecard_path).exists():
+            scorecard = json.loads(Path(scorecard_path).read_text(encoding="utf-8"))
+            changes_summary["overall_score"] = scorecard.get("overall_score_0to1", None)
+            changes_summary["metrics"] = scorecard.get("metrics", {})
+        changes_summary["data_versions"] = manifest.get("data_versions", [])
+        changes_summary["diff_paths"] = manifest.get("diff_paths", [])
+
+    changes_summary["total_rounds"] = summary.get("total_rounds", 1)
+    changes_summary["plan_steps"] = summary.get("plan2_steps_count", 0)
+    changes_summary["needs_review_count"] = summary.get("needs_review_count", 0)
+
+    # --- Extract executed_steps from run_log_stage2 ---
+    executed_steps = []
+    # step_id -> {"status", "skip_reason"}: feeds U.5 rule 4 (confidence
+    # gate) below. step_id -> diff_path/diff content: feeds U.5/U.6's
+    # impact numbers and rollback_ref. Populated from the same run_log
+    # read as executed_steps, so one parse serves both.
+    step_status_by_id: dict = {}
+    diff_path_by_step: dict = {}
+    diff_by_step: dict = {}
+    # 附录 CF.5: 1 once a stage-2 run log has been parsed, 0 if none was
+    # readable — feeds impact.rounds_counted so a caller can tell "no
+    # impact" from "impact not measurable".
+    rounds_counted = 0
+    try:
+        if manifest_path and Path(manifest_path).exists():
+            manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+            run_log_stage2_path = manifest.get("run_log_stage2_path", "")
+            if run_log_stage2_path and Path(run_log_stage2_path).exists():
+                run_log = json.loads(
+                    Path(run_log_stage2_path).read_text(encoding="utf-8")
+                )
+                rounds_counted = 1
+                # Build a step_id -> mcp_tool map from the plan embedded in the run log
+                step_id_to_tool: dict = {}
+                plan_in_log = run_log.get("plan") or {}
+                for plan_step in plan_in_log.get("steps", []):
+                    sid = plan_step.get("step_id", "")
+                    tool = plan_step.get("mcp_tool", "")
+                    if sid and tool:
+                        step_id_to_tool[sid] = tool
+
+                for d in run_log.get("diffs", []):
+                    sid = d.get("step_id", "")
+                    dp = d.get("diff_path", "")
+                    if not sid or not dp:
+                        continue
+                    diff_path_by_step[sid] = dp
+                    try:
+                        diff_by_step[sid] = json.loads(Path(dp).read_text(encoding="utf-8"))
+                    except Exception:
+                        pass
+
+                for step in run_log.get("steps", []):
+                    step_id = step.get("step_id", "")
+                    status = step.get("status", "")
+                    skip_reason = step.get("skip_reason")
+                    step_status_by_id[step_id] = {
+                        "status": status,
+                        "skip_reason": skip_reason,
+                        "skip_code": step.get("skip_code"),
+                    }
+
+                    # Resolve operation name: prefer plan map, fall back to
+                    # stripping the "step_" prefix from step_id
+                    operation = step_id_to_tool.get(step_id, "")
+                    if not operation:
+                        operation = (
+                            step_id[len("step_"):] if step_id.startswith("step_") else step_id
+                        )
+
+                    if operation not in DATA_MUTATING_TOOLS:
+                        continue
+
+                    if status == "succeeded":
+                        step_diff = diff_by_step.get(step_id)
+                        executed_steps.append({
+                            "operation": operation,
+                            "status": "executed",
+                            # 附录 CF.5: this was hard-coded 0 — a field
+                            # that could never report anything. Same
+                            # definition as the top-level rows_affected
+                            # (|row-count delta|), applied to this step's
+                            # diff; still 0 when the step wrote no diff.
+                            "rows_affected": _rows_affected_from_diff(step_diff),
+                            "impact": _impact_from_diff(step_diff),
+                        })
+                    elif status == "skipped":
+                        entry: dict = {
+                            "operation": operation,
+                            "status": "skipped",
+                        }
+                        if skip_reason:
+                            entry["reason"] = skip_reason
+                        executed_steps.append(entry)
+                    elif status == "failed":
+                        executed_steps.append({
+                            "operation": operation,
+                            "status": "failed",
+                        })
+    except Exception:
+        executed_steps = []
+        rounds_counted = 0
+
+    # --- execution_plan: the plan actually used, #17's target-state
+    # field, parallel to changes_summary (results) and executed_steps
+    # (outcomes). Unlike executed_steps this is NOT filtered to
+    # DATA_MUTATING_TOOLS -- it's meant as the full audit trail of what was
+    # planned, profiling/report steps included. ---
+    plan2 = summary.get("plan2") or {}
+    execution_plan_steps = []
+    for step in plan2.get("steps", []):
+        sid = step.get("step_id")
+        tool = step.get("mcp_tool")
+        decision = step.get("decision") or {}
+        confidence = decision.get("confidence")
+        status_info = step_status_by_id.get(sid, {})
+
+        lineage = _risk_tier_for_step(
+            tool=tool,
+            params=step.get("params") or {},
+            diff=diff_by_step.get(sid),
+            diff_path=diff_path_by_step.get(sid),
+            scope_columns=scope_columns,
+            confidence=confidence,
+            step_status=status_info.get("status", ""),
+            skip_reason=status_info.get("skip_reason"),
+        )
+
+        execution_plan_steps.append({
+            "step_id": sid,
+            "mcp_tool": tool,
+            "rationale": decision.get("why"),
+            "risk_level": decision.get("risk_level"),
+            "confidence": confidence,
+            "mutates_dataset": (step.get("effects") or {}).get("mutates_dataset", False),
+            **lineage,
+            **_execution_status_for_step(status_info),
+        })
+
+    execution_plan = {
+        "plan_id": plan2.get("plan_id"),
+        "planner_mode_requested": summary.get("planner_mode_requested", planner_mode),
+        "planner_mode_used": summary.get("planner_mode_used"),
+        "planner_fallback_reason": summary.get("planner_fallback_reason"),
+        "steps": execution_plan_steps,
+    }
+
+    # 附录 CF.5 / CG.4: additive top-level impact. rows_affected keeps
+    # its frozen meaning above; this is where a caller finds out what
+    # actually changed inside the rows that stayed.
+    impact = _aggregate_impact(
+        list(diff_by_step.values()),
+        rounds_counted=rounds_counted,
+        total_rounds=int(changes_summary.get("total_rounds", 1) or 1),
+    )
+
+    response = {
+        "execution_contract_version": _EXECUTION_CONTRACT_VERSION,
+        "cleaned_path": cleaned_path,
+        "changes_summary": changes_summary,
+        "rows_affected": rows_affected,
+        "impact": impact,
+        "original_rows": original_rows,
+        "cleaned_rows": cleaned_rows,
+        "run_root": run_root,
+        "manifest_path": manifest_path,
+        "executed_steps": executed_steps,
+        "needs_review": summary.get("needs_review_count", 0) > 0,
+        "execution_plan": execution_plan,
+        "input_sha256": input_sha256,
+        "output_sha256": output_sha256,
+        "output_bytes": output_bytes,
+        "scope_fingerprint": _scope_fingerprint(scope_columns),
+        "semantic_no_change": _same_content(original_csv, cleaned_path),
+        "row_map": None,  # C3
+    }
+    if "constraint_enforcement" in summary:
+        response["constraint_enforcement"] = summary["constraint_enforcement"]
+    return response
 
 
 # ===================================================================
@@ -1124,7 +1238,8 @@ async def clean_dataset(
 # ===================================================================
 
 @mcp.tool()
-async def validate_quality(
+@_gated
+def validate_quality(
     dataset_path: str,
     run_id: str = "",
     artifact_root: str = "",
@@ -1305,6 +1420,8 @@ async def health() -> dict:
         "status": "ok",
         # K12: permission enforcement and the unit-price check are both in place
         "constraint_contract_version": CONSTRAINT_CONTRACT_VERSION,
+        **call_protocol.server_identity(),
+        "strict_run_id": call_protocol.strict_run_id(),
         "quality_contract_version": _QUALITY_CONTRACT_VERSION,
         "execution_contract_version": _EXECUTION_CONTRACT_VERSION,
         "planner_modes_available": _planner_modes_available(),
@@ -1526,6 +1643,11 @@ Examples:
         help="Port to listen on when using HTTP transport (default: 8000)",
     )
     args = parser.parse_args()
+
+    # before the first request, so health and every response describe the
+    # same configuration (S15)
+    from dotenv import load_dotenv
+    load_dotenv()
 
     _validate_startup_config()
 
