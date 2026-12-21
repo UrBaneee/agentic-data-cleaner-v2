@@ -318,7 +318,8 @@ class TestPostprocessPlan:
         assert step["params"] == {"subset": ["id"]}
         assert step["decision"]["why"] == "custom reason"
         assert step["decision"]["confidence"] == 0.55
-        assert step["inputs"]["dataset_ref"] == "v0_raw"
+        # every step reads the current version (execution contract "2", H5)
+        assert step["inputs"]["dataset_ref"] == "current"
 
     def test_adds_plan_metadata(self, skill_registry):
         planner = self._make_planner(skill_registry)

@@ -190,12 +190,13 @@ class RunState:
         if self.current_step_id == step_id:
             self.current_step_id = None
 
-    def skip_step(self, step_id: str, reason: str):
+    def skip_step(self, step_id: str, reason: str, code: str = "other"):
         rec = self.steps.setdefault(step_id, {"step_id": step_id, "meta": {}})
         rec["status"] = "skipped"
         rec["completed_at"] = _utc_now_iso()
         rec["error"] = None
         rec["skip_reason"] = reason
+        rec["skip_code"] = code
         if step_id not in self.step_order:
             self.step_order.append(step_id)
 

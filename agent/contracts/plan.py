@@ -101,6 +101,14 @@ AVAILABLE_TOOLS: Set[str] = {
 }
 
 
+# Why the executor did not run a step (execution contract "2", H4).
+SKIP_CONFIDENCE_GATE = "confidence_gate"
+SKIP_DEPENDENCY_NOT_MET = "dependency_not_met"
+SKIP_OTHER = "other"
+SKIP_REASON_CODES: Tuple[str, ...] = (
+    SKIP_CONFIDENCE_GATE, SKIP_DEPENDENCY_NOT_MET, SKIP_OTHER)
+
+
 def normalize_plan(plan: Dict[str, Any]) -> Dict[str, Any]:
     """
     Make a plan from any source (rule planner, LLM, caller-supplied preset)
@@ -111,6 +119,11 @@ def normalize_plan(plan: Dict[str, Any]) -> Dict[str, Any]:
     2. A data-changing step always produces a new dataset version and a diff,
        whatever the plan said: otherwise the tool runs and its output is
        silently dropped. It is also reported as mutating the dataset.
+    3. Every step reads the current version, whatever older version it names:
+       reading an older one would drop the changes made since (a mutating
+       step) or fail because that version was never produced.
+
+    A dataset_ref that validate_plan() would reject is left as it is.
 
     Malformed steps are left alone for validate_plan() to reject.
     """
@@ -119,7 +132,14 @@ def normalize_plan(plan: Dict[str, Any]) -> Dict[str, Any]:
         return plan
 
     for step in steps:
-        if not isinstance(step, dict) or not isinstance(step.get("mcp_tool"), str):
+        if not isinstance(step, dict):
+            continue
+        inputs = step.get("inputs")
+        if isinstance(inputs, dict):
+            ref = inputs.get("dataset_ref")
+            if isinstance(ref, str) and VALID_DATASET_REF_PATTERN.match(ref):
+                inputs["dataset_ref"] = "current"
+        if not isinstance(step.get("mcp_tool"), str):
             continue
         tool = MUTATING_TOOL_ALIASES.get(step["mcp_tool"], step["mcp_tool"])
         if tool not in DATA_MUTATING_TOOLS:

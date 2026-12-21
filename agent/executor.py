@@ -1,11 +1,19 @@
 # agent/executor.py
 
 from __future__ import annotations
+import os
 import traceback
 import json
 from typing import Any, Dict
 
-from agent.contracts.plan import Plan, normalize_plan, validate_plan
+from agent.contracts.plan import (
+    DATA_MUTATING_TOOLS,
+    SKIP_CONFIDENCE_GATE,
+    SKIP_DEPENDENCY_NOT_MET,
+    Plan,
+    normalize_plan,
+    validate_plan,
+)
 from agent.state import RunState
 from mcp_server.client import MCPClient
 from agent.utils.debug import dprint
@@ -87,7 +95,8 @@ class PlanExecutor:
         dprint("[executor] step tool =", mcp_tool)
 
         if not self._dependencies_satisfied(step, run_state):
-            run_state.skip_step(step_id, reason="Dependencies not satisfied")
+            run_state.skip_step(step_id, reason="Dependencies not satisfied",
+                                code=SKIP_DEPENDENCY_NOT_MET)
             return
 
         # --- Confidence gate (risk-adaptive) ---
@@ -121,7 +130,8 @@ class PlanExecutor:
         if isinstance(confidence, (int, float)) and float(confidence) < threshold:
             run_state.skip_step(
                 step_id,
-                reason=f"Confidence gate: {float(confidence):.3f} < {threshold:.3f} (risk={risk_level})"
+                reason=f"Confidence gate: {float(confidence):.3f} < {threshold:.3f} (risk={risk_level})",
+                code=SKIP_CONFIDENCE_GATE,
             )
             run_state.events.append({
                 "type": "needs_review",
@@ -194,6 +204,11 @@ class PlanExecutor:
                     prof.setdefault("issues_detected", [])
                     prof["issues_detected"].extend(patterns)
 
+            # A mutating step that wrote no new version has failed (H3). Raise
+            # before anything of its result is registered, diff included.
+            if mcp_tool in DATA_MUTATING_TOOLS:
+                self._require_new_version(mcp_tool, result, resolved_inputs)
+
             run_state.register_outputs(
                 step_id=step["step_id"], outputs=result, promote_to_index=True)
 
@@ -234,6 +249,14 @@ class PlanExecutor:
             inputs[req] = run_state.get_output(req)
 
         return inputs
+
+    @staticmethod
+    def _require_new_version(
+        mcp_tool: str, result: Any, resolved_inputs: Dict[str, Any]
+    ) -> None:
+        path = result.get("output_dataset_path") if isinstance(result, dict) else None
+        if not path or path == resolved_inputs["dataset_path"] or not os.path.isfile(path):
+            raise RuntimeError(f"{mcp_tool} produced no new dataset version")
 
     def _handle_outputs(
         self,

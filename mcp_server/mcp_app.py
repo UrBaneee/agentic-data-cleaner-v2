@@ -163,6 +163,13 @@ def _score_absolute(value: float, bad_threshold: float) -> float:
 # is lossy — that risk call lives in the U.5 risk tiers, not here.
 # ---------------------------------------------------------------------------
 _QUALITY_CONTRACT_VERSION = "2"
+
+# clean_dataset's execution contract (V2 2.7 #27, H1-H14). A new
+# execution_status or skip_reason value, or a new state, bumps it (H11). A
+# response without the key is the old semantics.
+_EXECUTION_CONTRACT_VERSION = "2"
+# run-log step status -> execution_status; anything else is "unknown".
+_EXECUTION_STATUS = {"succeeded": "executed", "skipped": "skipped", "failed": "failed"}
 _HCI_MISSING_THRESHOLD = 0.10   # mean null ratio > this → critical (== missing_score < 0.5)
 _HCI_DUP_THRESHOLD = 0.05       # duplicate row ratio > this → critical (== duplicate_score < 0.5)
 _HCI_SCHEMA_ISSUES = {"schema_inconsistency", "type_inconsistency"}
@@ -463,6 +470,19 @@ def _aggregate_impact(
         "rounds_counted": rounds_counted,
         "total_rounds": total_rounds,
     }
+
+
+def _execution_status_for_step(status_info: dict) -> dict:
+    """execution_status / skip_reason for one execution_plan step (H2-H4, H7).
+    An empty status_info means no readable run record: "unknown"."""
+    from agent.contracts.plan import SKIP_OTHER, SKIP_REASON_CODES
+
+    status = _EXECUTION_STATUS.get(status_info.get("status"), "unknown")
+    skip_reason = None
+    if status == "skipped":
+        code = status_info.get("skip_code")
+        skip_reason = code if code in SKIP_REASON_CODES else SKIP_OTHER
+    return {"execution_status": status, "skip_reason": skip_reason}
 
 
 def _risk_tier_for_step(
@@ -818,6 +838,13 @@ async def clean_dataset(
         executed_steps: per mutating step {operation, status, rows_affected,
             impact} — rows_affected/impact carry the same definitions as
             their top-level counterparts, scoped to that step.
+        execution_contract_version: "2". Impact-based high_risk steps are
+            executed and adopted, not blocked; every execution_plan step
+            carries execution_status ("executed"/"skipped"/"failed"/
+            "unknown") and skip_reason ("confidence_gate"/
+            "dependency_not_met"/"other" when skipped, else null). Every step
+            reads the current dataset version. execution_plan describes the
+            last round only (max_rounds > 1).
         execution_plan: {plan_id, planner_mode_requested, planner_mode_used,
             planner_fallback_reason, steps[]} — the plan actually used,
             separate from changes_summary (results) and executed_steps
@@ -944,7 +971,11 @@ async def clean_dataset(
                         step_id = step.get("step_id", "")
                         status = step.get("status", "")
                         skip_reason = step.get("skip_reason")
-                        step_status_by_id[step_id] = {"status": status, "skip_reason": skip_reason}
+                        step_status_by_id[step_id] = {
+                            "status": status,
+                            "skip_reason": skip_reason,
+                            "skip_code": step.get("skip_code"),
+                        }
 
                         # Resolve operation name: prefer plan map, fall back to
                         # stripping the "step_" prefix from step_id
@@ -1020,6 +1051,7 @@ async def clean_dataset(
                 "confidence": confidence,
                 "mutates_dataset": (step.get("effects") or {}).get("mutates_dataset", False),
                 **lineage,
+                **_execution_status_for_step(status_info),
             })
 
         execution_plan = {
@@ -1040,6 +1072,7 @@ async def clean_dataset(
         )
 
         return {
+            "execution_contract_version": _EXECUTION_CONTRACT_VERSION,
             "cleaned_path": cleaned_path,
             "changes_summary": changes_summary,
             "rows_affected": rows_affected,
@@ -1236,6 +1269,8 @@ async def health() -> dict:
             matching API key is present.
         planner_mode_default: what clean_dataset/get_cleaning_plan use when
             the caller doesn't pass planner_mode explicitly.
+        execution_contract_version: matches clean_dataset's field of the same
+            name, so a caller can check it before any paid call.
         llm_model: configured LLM_MODEL (not validated against a live API call).
         llm_key_present: whether an API key matching llm_model's provider is
             set. The key itself is never returned.
@@ -1244,6 +1279,7 @@ async def health() -> dict:
     return {
         "status": "ok",
         "quality_contract_version": _QUALITY_CONTRACT_VERSION,
+        "execution_contract_version": _EXECUTION_CONTRACT_VERSION,
         "planner_modes_available": _planner_modes_available(),
         "planner_mode_default": os.getenv("PLANNER_MODE", "rule"),
         "llm_model": _configured_llm_model(),
