@@ -34,7 +34,7 @@ TOOLS_DIR = Path(__file__).resolve().parents[1] / "mcp_server" / "tools"
 # tool -> params that make it change the CSV below
 PARAMS = {
     "clean_strings": {},
-    "coerce_types": {"numeric_columns": ["amount"]},
+    "coerce_types": {"date_columns": ["when"]},
     "normalize_schema": {},
     "handle_missing": {},
     "normalize_dates": {"date_columns": ["when"]},

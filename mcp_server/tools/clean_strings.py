@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ._utils import ensure_dirs, write_csv
+from ._utils import AMBIGUOUS_NULLS, ensure_dirs, read_raw, typed_view, write_csv
 from .generate_diff import run as diff_run
 from .param_contracts import validate_params
 
@@ -91,14 +91,16 @@ def _apply_strip_nonprintable(series: pd.Series) -> tuple[pd.Series, int]:
     return cleaned, changed
 
 
-def _apply_normalize_empty(series: pd.Series) -> tuple[pd.Series, int]:
+def _apply_normalize_empty(
+    series: pd.Series, keep: frozenset = frozenset()
+) -> tuple[pd.Series, int]:
     """Convert pseudo-null strings to real np.nan."""
     mask = series.notna()
     normalized = series.copy()
 
     def _to_nan(s: str):
         # After trim (should already be done), check against pseudo-null set
-        if s.strip().lower() in _PSEUDO_NULLS:
+        if s.strip() not in keep and s.strip().lower() in _PSEUDO_NULLS:
             return np.nan
         return s
 
@@ -128,16 +130,19 @@ def _apply_case(series: pd.Series, case: str) -> pd.Series:
 def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, Any]:
     validate_params("clean_strings", params)
     d = ensure_dirs(run_dir)
-    # Read with keep_default_na=False so pseudo-null strings like "N/A", "null",
-    # "none", etc. arrive as actual string values and can be normalised by this tool.
-    df = pd.read_csv(dataset_path, keep_default_na=False)
+    # Raw text, so pseudo-null strings arrive as values this tool can normalise.
+    df = read_raw(dataset_path)
+    view = typed_view(df)
+    numeric = {c for c in df.columns if pd.api.types.is_numeric_dtype(view[c])}
 
     # --- Determine columns to operate on ---
     explicit_columns: List[str] | None = params.get("columns")
     if explicit_columns:
         target_cols = [c for c in explicit_columns if c in df.columns]
     else:
-        target_cols = [c for c in df.columns if df[c].dtype == object]
+        # columns holding anything that is not a number (blanks and tokens count)
+        target_cols = [c for c in df.columns
+                       if df.empty or pd.to_numeric(df[c], errors="coerce").isna().any()]
 
     # --- Determine operations ---
     default_ops = ["trim", "collapse_whitespace", "strip_nonprintable", "normalize_empty"]
@@ -176,7 +181,8 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
             col_stats["nonprintable_stripped"] = n
 
         if "normalize_empty" in op_set:
-            series, n = _apply_normalize_empty(series)
+            series, n = _apply_normalize_empty(
+                series, frozenset() if col in numeric else AMBIGUOUS_NULLS)
             col_stats["empty_normalized"] = n
 
         if case:

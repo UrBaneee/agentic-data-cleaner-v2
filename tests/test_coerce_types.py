@@ -109,17 +109,16 @@ class TestDateCoercion:
             run_dir,
         )
         out = pd.read_csv(result["output_dataset_path"])
-        # "not_a_date" should become NaN; valid dates should parse
-        nan_count = out["dt"].isna().sum()
-        assert nan_count >= 1  # at least "not_a_date" became NaN
+        # "not_a_date" keeps its text; valid dates are rewritten
+        assert out["dt"].tolist() == ["2024-01-01", "2024-01-15", "2024-03-05", "not_a_date"]
 
 
 # ---------------------------------------------------------------------------
-# 3. Failed coercions become NaN (not crash)
+# 3. Failed coercions keep their original value (not crash)
 # ---------------------------------------------------------------------------
 
 class TestFailedCoercions:
-    def test_numeric_failed_coerce_becomes_nan(self, tmp_path, run_dir):
+    def test_numeric_failed_coerce_keeps_value(self, tmp_path, run_dir):
         df = pd.DataFrame({"val": ["1.5", "abc", "3.0"]})
         result = coerce_types_run(
             write_csv(df, tmp_path),
@@ -127,11 +126,10 @@ class TestFailedCoercions:
             run_dir,
         )
         out = pd.read_csv(result["output_dataset_path"])
-        assert pd.isna(out["val"].iloc[1])
-        assert out["val"].iloc[0] == pytest.approx(1.5)
-        assert out["val"].iloc[2] == pytest.approx(3.0)
+        assert out["val"].tolist() == ["1.5", "abc", "3.0"]
+        assert result["change_summary"]["columns_coerced"][0]["failed_examples"] == ["abc"]
 
-    def test_date_failed_coerce_becomes_nan(self, tmp_path, run_dir):
+    def test_date_failed_coerce_keeps_value(self, tmp_path, run_dir):
         df = pd.DataFrame({"dt": ["2024-01-01", "not_a_date", "2024-03-01"]})
         result = coerce_types_run(
             write_csv(df, tmp_path),
@@ -139,7 +137,7 @@ class TestFailedCoercions:
             run_dir,
         )
         out = pd.read_csv(result["output_dataset_path"])
-        assert pd.isna(out["dt"].iloc[1])
+        assert out["dt"].iloc[1] == "not_a_date"
         assert out["dt"].iloc[0] == "2024-01-01"
         assert out["dt"].iloc[2] == "2024-03-01"
 

@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import pandas as pd
 
-from ._utils import ensure_dirs, read_csv, write_json, utc_now
+from ._utils import AMBIGUOUS_NULLS, ensure_dirs, read_csv, write_json, utc_now
 
 """
 Tool: profiling
@@ -229,7 +229,9 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
                 re.IGNORECASE,
             )
             str_vals = s.dropna().astype(str)
-            pseudo_null_count = int(str_vals.apply(lambda v: bool(_PSEUDO_NULL_RE.match(v))).sum())
+            pseudo_null_count = int(str_vals.apply(
+                lambda v: v.strip() not in AMBIGUOUS_NULLS
+                and bool(_PSEUDO_NULL_RE.match(v))).sum())
             whitespace_padded_count = int(str_vals.apply(lambda v: v != v.strip()).sum())
 
         # Abbreviation casing: column has Title-Case long values (like "Engineering")

@@ -8,6 +8,7 @@ from typing import Any, Dict, Optional, List
 import json
 import pandas as pd
 
+from ._utils import read_raw, typed_view, numeric_values, has_decimals, cell_text, write_csv
 from .generate_diff import run as diff_run
 from .param_contracts import IQR_MULTIPLIER_MIN, validate_params
 
@@ -118,7 +119,9 @@ def run(dataset_path: str, run_dir: str, params: Optional[Dict[str, Any]] = None
     validate_params("handle_outliers", params)
     dirs = _ensure_dirs(run_dir)
 
-    df = pd.read_csv(dataset_path)
+    raw = read_raw(dataset_path)
+    df = typed_view(raw)
+    numbers = {c: numeric_values(df[c]) for c in df.columns}
 
     # Default changed from quantile_clip → iqr:
     # quantile_clip clips to the 1st/99th percentile, which on small datasets
@@ -131,7 +134,9 @@ def run(dataset_path: str, run_dir: str, params: Optional[Dict[str, Any]] = None
     if action == "cap":
         action = "clip"
 
-    numeric_cols = df.select_dtypes(include="number").columns.tolist()
+    numeric_cols = [c for c in df.columns if numbers[c] is not None]
+    for c in numeric_cols:
+        df[c] = numbers[c]
     skip_columns = set(params.get("skip_columns", []))
     candidate_cols = params.get("columns") or numeric_cols
     cols = [c for c in candidate_cols if c not in skip_columns]
@@ -182,16 +187,20 @@ def run(dataset_path: str, run_dir: str, params: Optional[Dict[str, Any]] = None
         columns_processed.append(col_info)
 
         if action == "clip":
-            df[c] = df[c].clip(lower=lo, upper=hi)
+            if values_affected:
+                decimals = has_decimals(raw[c])
+                raw.loc[outlier_mask, c] = [
+                    cell_text(v, decimals)
+                    for v in col_series[outlier_mask].clip(lower=lo, upper=hi)]
             applied.append({"column": c, "lower": lo, "upper": hi, "method": method})
 
         elif action == "flag":
             flag_col = f"{c}_is_outlier"
-            df[flag_col] = outlier_mask
+            raw[flag_col] = outlier_mask
             applied.append({"column": c, "lower": lo, "upper": hi, "method": method, "flag_column": flag_col})
 
         elif action == "remove":
-            rows_to_drop.update(df.index[outlier_mask].tolist())
+            rows_to_drop.update(raw.index[outlier_mask].tolist())
             applied.append({"column": c, "lower": lo, "upper": hi, "method": method})
 
         else:
@@ -201,15 +210,15 @@ def run(dataset_path: str, run_dir: str, params: Optional[Dict[str, Any]] = None
     # 附录 CT.7 / 清单 (13): the surviving rows' input-file positions are
     # captured before the reset and handed to generate_diff, which otherwise
     # reads the upward shift of every survivor as a modification.
-    before_row_positions = [int(i) for i in df.index]
+    before_row_positions = [int(i) for i in raw.index]
     if action == "remove" and rows_to_drop:
-        df = df.drop(index=list(rows_to_drop))
-        before_row_positions = [int(i) for i in df.index]
-        df = df.reset_index(drop=True)
+        raw = raw.drop(index=list(rows_to_drop))
+        before_row_positions = [int(i) for i in raw.index]
+        raw = raw.reset_index(drop=True)
 
     in_stem = Path(dataset_path).stem
     out_path = dirs["data_versions"] / f"{in_stem}__handle_outliers.csv"
-    df.to_csv(out_path, index=False)
+    write_csv(raw, out_path)
 
     # Every other mutating tool (handle_missing/deduplicate/coerce_types/...)
     # gets its diff from generate_diff.py, which is what U.6's

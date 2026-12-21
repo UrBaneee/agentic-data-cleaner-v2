@@ -4,7 +4,8 @@ from typing import Any, Dict
 from pathlib import Path
 import pandas as pd
 
-from ._utils import ensure_dirs, read_csv, write_csv
+from ._utils import (ensure_dirs, read_raw, typed_view, numeric_values,
+                     has_decimals, cell_text, write_csv)
 from .generate_diff import run as diff_run
 from .param_contracts import validate_params
 
@@ -95,7 +96,14 @@ def _apply_knn_imputation(
 def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, Any]:
     validate_params("handle_missing", params)
     d = ensure_dirs(run_dir)
-    df = read_csv(dataset_path)
+    raw = read_raw(dataset_path)
+    view = typed_view(raw)
+    # Work copy: numeric-looking columns become numbers for the statistics.
+    df = view.copy()
+    for col in df.columns:
+        values = numeric_values(view[col])
+        if values is not None:
+            df[col] = values
 
     rows_before = len(df)
 
@@ -253,9 +261,16 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
 
     # Filling only: this tool never removes rows. Removing duplicates, including
     # ones that filling creates, is the `deduplicate` step's job.
+    # Write back only the cells that were missing and are now filled.
+    for col in raw.columns:
+        filled = view[col].isna() & df[col].notna()
+        if filled.any():
+            decimals = has_decimals(raw[col])
+            raw.loc[filled, col] = [cell_text(v, decimals) for v in df.loc[filled, col]]
+
     out_path = Path(d["data_versions"]) / \
         (Path(dataset_path).stem + "__handle_missing.csv")
-    output_dataset_path = write_csv(df, out_path)
+    output_dataset_path = write_csv(raw, out_path)
 
     diff = diff_run(dataset_path, output_dataset_path,
                     params={"before_row_positions": list(range(rows_before))},

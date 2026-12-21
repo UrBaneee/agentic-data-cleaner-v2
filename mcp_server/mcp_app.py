@@ -603,7 +603,8 @@ async def profile_dataset(
 
         # --- Reshape columns to MAEDA schema ---
         import pandas as pd
-        df = pd.read_csv(csv_path)
+        from mcp_server.tools._utils import read_csv
+        df = read_csv(csv_path)
         columns_out = []
         for col_info in profile.get("columns", []):
             name = col_info["name"]

@@ -1,11 +1,12 @@
 # mcp_server/tools/normalize_dates.py
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, List
 from pathlib import Path
 import pandas as pd
 
-from ._utils import ensure_dirs, read_csv, write_csv
+from ._utils import ensure_dirs, read_raw, typed_view, write_csv
 from .generate_diff import run as diff_run
 from .param_contracts import validate_params
 
@@ -22,14 +23,25 @@ If date_columns is empty or not provided, the tool is a no-op (writes output unc
 and still generates a diff showing no changes).
 
 Per-column stats returned:
-  {column, values_parsed, values_failed, format_used}
+  {column, values_parsed, values_failed, format_used, dayfirst,
+   failed_examples, ambiguous_day_month}
 """
+
+
+def _is_ambiguous(value: Any) -> bool:
+    """True for a numeric date whose day and month could be swapped."""
+    m = re.match(r"^\s*(\d{1,2})[/\-.](\d{1,2})[/\-.]\d{2,4}", str(value))
+    if not m:
+        return False
+    first, second = int(m.group(1)), int(m.group(2))
+    return first <= 12 and second <= 12 and first != second
 
 
 def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, Any]:
     validate_params("normalize_dates", params)
     d = ensure_dirs(run_dir)
-    df = read_csv(dataset_path)
+    raw = read_raw(dataset_path)
+    df = typed_view(raw)
 
     date_columns: List[str] = list(params.get("date_columns", []))
     output_format: str = params.get("output_format", "%Y-%m-%d")
@@ -57,10 +69,9 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
             lambda v: pd.to_datetime(v, dayfirst=dayfirst, errors="coerce")
             if pd.notna(v) else pd.NaT
         )
-        # Format successfully-parsed values; leave failed parses as NaN
-        df[col] = parsed.apply(
-            lambda v: v.strftime(output_format) if pd.notna(v) else None
-        )
+        # Format successfully-parsed values; a failed parse keeps its text
+        ok = parsed.notna()
+        raw.loc[ok, col] = [v.strftime(output_format) for v in parsed[ok]]
 
         non_null_before = int(original.notna().sum())
         non_null_after = int(parsed.notna().sum())
@@ -73,11 +84,13 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
             "values_failed": values_failed,
             "format_used": output_format,
             "dayfirst": dayfirst,
+            "failed_examples": [str(v) for v in original[original.notna() & ~ok].unique()[:5]],
+            "ambiguous_day_month": int(sum(_is_ambiguous(v) for v in original.dropna())),
         })
 
     # Write output dataset (even for no-op)
     out_path = Path(d["data_versions"]) / (Path(dataset_path).stem + "__normalize_dates.csv")
-    output_dataset_path = write_csv(df, out_path)
+    output_dataset_path = write_csv(raw, out_path)
 
     diff = diff_run(dataset_path, output_dataset_path, params={}, run_dir=run_dir)
 

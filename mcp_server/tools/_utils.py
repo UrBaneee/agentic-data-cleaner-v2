@@ -7,6 +7,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 import json
 import pandas as pd
+from pandas._libs.parsers import STR_NA_VALUES
 
 
 def utc_now() -> str:
@@ -24,8 +25,86 @@ def ensure_dirs(run_dir: str) -> dict[str, Path]:
     return {"run": run, "data_versions": data_versions, "diffs": diffs, "reports": reports}
 
 
+# --- Original values vs computation view (C2 / W2) ------------------------
+#
+# Data versions are rewritten from the *raw* view, so a cell no tool targets
+# keeps its exact text (leading zeros, "NA", "1.50", unparseable values).
+# Tools compute on the *typed* view and write back only the cells they change.
+
+# "NA" can be a real category value (a region, a country code). It means "no
+# value" only in a column that is otherwise numeric.
+AMBIGUOUS_NULLS = frozenset({"NA"})
+# pandas' default missing-value tokens, minus the ambiguous one ("" included)
+NULL_TOKENS = frozenset(STR_NA_VALUES) - AMBIGUOUS_NULLS
+_LEADING_ZERO = r"^\s*[+-]?0\d"
+_BOOL_TEXT = {"True": True, "TRUE": True, "true": True,
+              "False": False, "FALSE": False, "false": False}
+# Same share profiling uses to call a text column "looks numeric"
+_MOSTLY_NUMERIC = 0.75
+
+
+def read_raw(dataset_path: str) -> pd.DataFrame:
+    """Every cell as the text in the file; an empty cell is ""."""
+    return pd.read_csv(dataset_path, dtype=str, keep_default_na=False)
+
+
+def typed_view(raw: pd.DataFrame) -> pd.DataFrame:
+    """Explicitly typed copy of a raw frame, for computing only.
+
+    A column is numeric when every value that is not a missing token parses as
+    a number and none is zero-padded (codes such as "00123" stay text).
+    """
+    view = {}
+    for col in raw.columns:
+        s = raw[col]
+        null = s.isin(NULL_TOKENS)
+        absent = null | s.isin(AMBIGUOUS_NULLS)
+        rest = s[~absent]
+        numbers = pd.to_numeric(rest, errors="coerce")
+        if numbers.notna().all() and not rest.str.match(_LEADING_ZERO).any():
+            view[col] = pd.to_numeric(s.mask(absent))
+        elif not null.any() and s.isin(_BOOL_TEXT).all():
+            view[col] = s.map(_BOOL_TEXT).astype(bool)
+        else:
+            view[col] = s.mask(null)
+    return pd.DataFrame(view, columns=raw.columns, index=raw.index)
+
+
 def read_csv(dataset_path: str) -> pd.DataFrame:
-    return pd.read_csv(dataset_path)
+    """The typed view of a CSV (see typed_view)."""
+    return typed_view(read_raw(dataset_path))
+
+
+def numeric_values(series: pd.Series) -> pd.Series | None:
+    """Float/int values of a typed-view column usable for numeric work.
+
+    Returns None for text, boolean and zero-padded columns. A column that is
+    mostly numbers counts; its other values are NaN here and stay untouched in
+    the raw view.
+    """
+    if pd.api.types.is_bool_dtype(series):
+        return None
+    if pd.api.types.is_numeric_dtype(series):
+        return series
+    rest = series.dropna().astype(str)
+    if rest.empty or rest.str.match(_LEADING_ZERO).any():
+        return None
+    if pd.to_numeric(rest, errors="coerce").notna().mean() < _MOSTLY_NUMERIC:
+        return None
+    return pd.to_numeric(series, errors="coerce")
+
+
+def has_decimals(raw_column: pd.Series) -> bool:
+    return bool(raw_column.str.contains(".", regex=False).any())
+
+
+def cell_text(value, decimals: bool = True) -> str:
+    """Text to write for a computed value."""
+    if hasattr(value, "item"):
+        value = value.item()
+    if isinstance(value, float) and value.is_integer() and not decimals:
+        return str(int(value))
+    return str(value)
 
 
 def _detect_header_row(path: str, max_scan: int = 20) -> int:
@@ -55,6 +134,9 @@ def read_excel(dataset_path: str) -> pd.DataFrame:
         dataset_path,
         header=header_row,
         engine="openpyxl",
+        # keep text such as "NA" as it is; only empty cells are missing
+        keep_default_na=False,
+        na_values=[""],
     )
     # Drop fully-empty rows (common after title/spacer rows)
     df = df.dropna(how="all").reset_index(drop=True)
@@ -67,7 +149,7 @@ def read_excel(dataset_path: str) -> pd.DataFrame:
 
 def read_tsv(dataset_path: str) -> pd.DataFrame:
     """Read a TSV (tab-separated) file."""
-    return pd.read_csv(dataset_path, sep="\t")
+    return pd.read_csv(dataset_path, sep="\t", dtype=str, keep_default_na=False)
 
 
 def read_json_file(dataset_path: str) -> pd.DataFrame:
@@ -90,7 +172,7 @@ def read_json_file(dataset_path: str) -> pd.DataFrame:
 
 def read_jsonl(dataset_path: str) -> pd.DataFrame:
     """Read JSON Lines (.jsonl / .ndjson)."""
-    return pd.read_json(dataset_path, lines=True)
+    return pd.read_json(dataset_path, lines=True, dtype=False)
 
 
 def read_parquet(dataset_path: str) -> pd.DataFrame:

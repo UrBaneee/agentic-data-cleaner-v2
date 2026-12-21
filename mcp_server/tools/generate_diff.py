@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from ._utils import ensure_dirs, read_csv, write_json, utc_now
+from ._utils import ensure_dirs, read_csv, read_raw, write_json, utc_now
 
 _MAX_SAMPLE_ROWS = 5
 _MAX_COLUMNS_WITH_CHANGES = 10
@@ -112,8 +112,8 @@ def _build_changes(
     they were already exact, and 硬约束 7 forbids moving a frozen meaning.
     """
     try:
-        before = read_csv(before_path)
-        after = read_csv(after_path)
+        before = read_raw(before_path)
+        after = read_raw(after_path)
     except Exception:
         return None
 

@@ -9,6 +9,8 @@ from typing import Any, Dict, Optional, List, Tuple
 import json
 import pandas as pd
 
+from ._utils import read_csv
+
 """
 Tool: compute_metrics
 
@@ -99,13 +101,13 @@ def run(dataset_path: str, run_dir: str, params: Optional[Dict[str, Any]] = None
     params = params or {}
     dirs = _ensure_dirs(run_dir)
 
-    df = pd.read_csv(dataset_path)
+    df = read_csv(dataset_path)
     stats = _basic_stats(df)
 
     baseline_path = params.get("baseline_path")
     data_loss_ratio = 0.0
     if baseline_path and Path(baseline_path).exists():
-        base_df = pd.read_csv(baseline_path)
+        base_df = read_csv(baseline_path)
         base_rows = max(int(len(base_df)), 1)
         data_loss_ratio = float(max(base_rows - int(len(df)), 0) / base_rows)
 

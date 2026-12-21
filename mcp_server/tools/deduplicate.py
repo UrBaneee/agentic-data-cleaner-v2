@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any, Dict
 from pathlib import Path
 
-from ._utils import ensure_dirs, read_csv, write_csv
+from ._utils import ensure_dirs, read_raw, typed_view, write_csv
 from .generate_diff import run as diff_run
 from .param_contracts import validate_params
 
@@ -145,7 +145,8 @@ def _is_null(val):
 def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, Any]:
     validate_params("deduplicate", params)
     d = ensure_dirs(run_dir)
-    df = read_csv(dataset_path)
+    raw = read_raw(dataset_path)
+    df = typed_view(raw)  # rows are compared by value, written as original text
 
     method = params.get("method", "exact")
     rows_before = len(df)
@@ -185,7 +186,7 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
 
     out_path = Path(d["data_versions"]) / \
         (Path(dataset_path).stem + "__deduplicate.csv")
-    output_dataset_path = write_csv(df2, out_path)
+    output_dataset_path = write_csv(raw.loc[df2.index], out_path)
 
     # 附录 CT.7 / 清单 (13): declare which before-row each surviving row is.
     # df2 comes from drop_duplicates / boolean masking, both of which keep the

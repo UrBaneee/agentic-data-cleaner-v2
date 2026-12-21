@@ -7,7 +7,7 @@ from typing import Any, Dict, List
 from pathlib import Path
 import pandas as pd
 
-from ._utils import ensure_dirs, read_csv, write_csv
+from ._utils import ensure_dirs, read_raw, typed_view, write_csv
 from .generate_diff import run as diff_run
 from .param_contracts import validate_params
 
@@ -50,13 +50,22 @@ def _is_identifier_column(col_name: str, series: pd.Series) -> bool:
     )
     return leading_zero_frac > 0.1
 
+def _failures(original: pd.Series, converted: pd.Series, reason: str) -> Dict[str, Any]:
+    """Which values could not be converted; they are left as they were."""
+    failed = original[original.notna() & converted.isna()]
+    if failed.empty:
+        return {}
+    return {"failed_reason": reason,
+            "failed_examples": [str(v) for v in failed.unique()[:5]]}
+
+
 """
 Tool: coerce_types
 
 Coerces object/string columns to their correct numeric or date types.
 
 Params (all optional):
-  numeric_columns: list[str]  — columns to coerce via pd.to_numeric (failed → NaN)
+  numeric_columns: list[str]  — columns to coerce via pd.to_numeric (failures keep their text)
   date_columns:    list[str]  — columns to coerce via pd.to_datetime, stored as ISO date strings
   skip_columns:    list[str]  — columns to leave untouched (takes priority)
 
@@ -71,7 +80,8 @@ Per-column stats returned:
 def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, Any]:
     validate_params("coerce_types", params)
     d = ensure_dirs(run_dir)
-    df = read_csv(dataset_path)
+    raw = read_raw(dataset_path)
+    df = typed_view(raw)
 
     numeric_columns: List[str] = list(params.get("numeric_columns", []))
     date_columns: List[str] = list(params.get("date_columns", []))
@@ -100,8 +110,9 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
         from_dtype = str(df[col].dtype)
         original = df[col].copy()
 
+        # A value that parses is already written as a number; one that does
+        # not keeps its original text. Nothing in the data is rewritten.
         coerced = pd.to_numeric(df[col], errors="coerce")
-        df[col] = coerced
 
         non_null_before = original.notna().sum()
         non_null_after = coerced.notna().sum()
@@ -110,7 +121,7 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
         # Values that were non-null before AND are non-null after = successfully coerced
         coerced_count = int(non_null_after)
 
-        to_dtype = str(df[col].dtype)
+        to_dtype = str(coerced.dtype)
 
         columns_coerced.append({
             "column": col,
@@ -118,6 +129,7 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
             "to_dtype": to_dtype,
             "coerced_count": coerced_count,
             "failed_count": failed_count,
+            **_failures(original, coerced, "not a plain number"),
         })
 
     # --- Coerce date columns ---
@@ -134,8 +146,9 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
         # pandas 2.x vectorised pd.to_datetime silently drops values whose format
         # differs from the majority format inferred from the whole column.
         parsed = df[col].apply(lambda v: pd.to_datetime(v, errors="coerce") if pd.notna(v) else pd.NaT)
-        # Store as ISO date strings; failed parses become NaN
-        df[col] = parsed.apply(lambda v: v.strftime("%Y-%m-%d") if pd.notna(v) else None)
+        # Store as ISO date strings; a failed parse keeps its original text
+        ok = parsed.notna()
+        raw.loc[ok, col] = [v.strftime("%Y-%m-%d") for v in parsed[ok]]
 
         non_null_before = original.notna().sum()
         non_null_after = parsed.notna().sum()
@@ -150,11 +163,12 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
             "to_dtype": to_dtype,
             "coerced_count": coerced_count,
             "failed_count": failed_count,
+            **_failures(original, parsed, "not a recognised date"),
         })
 
     # --- Write output ---
     out_path = Path(d["data_versions"]) / (Path(dataset_path).stem + "__coerce_types.csv")
-    output_dataset_path = write_csv(df, out_path)
+    output_dataset_path = write_csv(raw, out_path)
 
     diff = diff_run(dataset_path, output_dataset_path, params={}, run_dir=run_dir)
 

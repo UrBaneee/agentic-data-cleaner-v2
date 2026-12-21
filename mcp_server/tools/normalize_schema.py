@@ -4,7 +4,7 @@ from typing import Any, Dict
 from pathlib import Path
 import re
 
-from ._utils import ensure_dirs, read_csv, write_csv
+from ._utils import ensure_dirs, read_raw, write_csv
 from .generate_diff import run as diff_run
 from .param_contracts import validate_params
 
@@ -46,7 +46,7 @@ def _to_snake(s: str) -> str:
 def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, Any]:
     validate_params("normalize_schema", params)
     d = ensure_dirs(run_dir)
-    df = read_csv(dataset_path)
+    df = read_raw(dataset_path)  # renaming only: every cell is kept as is
 
     rename_strategy = params.get("rename_strategy", "snake_case")
     if rename_strategy == "snake_case":

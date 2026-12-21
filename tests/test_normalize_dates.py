@@ -109,7 +109,7 @@ class TestCustomOutputFormat:
 # ---------------------------------------------------------------------------
 
 class TestFailedDateValues:
-    def test_unparseable_value_becomes_nan(self, tmp_path, run_dir):
+    def test_unparseable_value_is_kept(self, tmp_path, run_dir):
         df = pd.DataFrame({"dt": ["2024-01-01", "not_a_date", "2024-03-15"]})
         result = normalize_dates_run(
             write_csv(df, tmp_path),
@@ -118,7 +118,7 @@ class TestFailedDateValues:
         )
         out = pd.read_csv(result["output_dataset_path"])
         assert out["dt"].iloc[0] == "2024-01-01"
-        assert pd.isna(out["dt"].iloc[1])
+        assert out["dt"].iloc[1] == "not_a_date"
         assert out["dt"].iloc[2] == "2024-03-15"
 
     def test_mixed_formats_within_column(self, tmp_path, run_dir):
@@ -136,9 +136,8 @@ class TestFailedDateValues:
         # ISO dates should have parsed
         assert out["ts"].iloc[0] == "2024-01-15"
         assert out["ts"].iloc[1] == "2024-06-30"
-        # garbage values should be NaN
-        assert pd.isna(out["ts"].iloc[2])
-        assert pd.isna(out["ts"].iloc[3])
+        # garbage values keep their text
+        assert out["ts"].tolist()[2:] == ["garbage_value", "also_bad"]
         # change_summary reflects the right counts
         summary = result["change_summary"]["columns_normalized"]
         assert summary[0]["values_parsed"] == 2

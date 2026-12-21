@@ -8,6 +8,8 @@ from typing import Any, Dict, Optional, List
 import json
 import pandas as pd
 
+from ._utils import read_csv
+
 """
 Tool: extract_patterns
 
@@ -57,7 +59,7 @@ def run(dataset_path: str, run_dir: str, params: Optional[Dict[str, Any]] = None
     params = params or {}
     dirs = _ensure_dirs(run_dir)
 
-    df = pd.read_csv(dataset_path)
+    df = read_csv(dataset_path)
 
     detected_patterns: List[str] = []
     common_issues: List[str] = []
