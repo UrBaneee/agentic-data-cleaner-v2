@@ -66,6 +66,7 @@ mcp = FastMCP("agentic-data-cleaner")
 
 from agent.call_context import CURRENT, CallContext, PlanningFailed  # noqa: E402
 from agent.contracts.constraints import CONSTRAINT_CONTRACT_VERSION  # noqa: E402
+from agent.llm_planner import rule_fallback_allowed  # noqa: E402
 from mcp_server import call_protocol  # noqa: E402
 
 
@@ -1423,6 +1424,7 @@ async def health() -> dict:
         "constraint_contract_version": CONSTRAINT_CONTRACT_VERSION,
         **call_protocol.server_identity(),
         "strict_run_id": call_protocol.strict_run_id(),
+        "rule_fallback_allowed": rule_fallback_allowed(),  # S15
         "quality_contract_version": _QUALITY_CONTRACT_VERSION,
         "execution_contract_version": _EXECUTION_CONTRACT_VERSION,
         "planner_modes_available": _planner_modes_available(),

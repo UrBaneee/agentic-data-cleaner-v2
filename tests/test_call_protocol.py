@@ -348,6 +348,17 @@ def test_health_and_identity(tmp_path, stub, monkeypatch):
         before = after
 
 
+@pytest.mark.parametrize("value,allowed", [
+    (None, True), ("", True), ("0", True), ("true", True), ("1", False),
+])
+def test_health_says_whether_rule_fallback_is_allowed(stub, monkeypatch, value, allowed):
+    if value is not None:
+        monkeypatch.setenv("CLEANER_NO_RULE_FALLBACK", value)
+    report = asyncio.run(health())
+    assert report["rule_fallback_allowed"] is allowed
+    assert report["call_protocol_version"] == "1"
+
+
 def test_build_identity_outside_a_repository(tmp_path):
     (tmp_path / "agent").mkdir()
     (tmp_path / "agent/a.py").write_text("x = 1\n")
