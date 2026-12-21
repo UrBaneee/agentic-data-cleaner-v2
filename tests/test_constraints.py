@@ -8,7 +8,9 @@ import pytest
 
 from agent.contracts.plan import DEFAULT_GLOBAL_CONSTRAINTS
 from agent.enforcement import Enforcer, PermissionViolation
-from mcp_server.mcp_app import clean_dataset, profile_dataset, validate_quality
+from agent.llm_planner import LLMPlanner
+from agent.skill_registry import SkillRegistry
+from mcp_server.mcp_app import clean_dataset, health, profile_dataset, validate_quality
 from mcp_server.tools._utils import read_raw
 
 CSV = ("Product,revenue,units,note\n"
@@ -250,6 +252,19 @@ def test_rule_that_cannot_be_checked(tmp_path, csv):
     rule = result["constraint_enforcement"]["rule_results"][0]
     assert (rule["status"], rule["rows_checked"], rule["rows_flagged"]) == ("unverifiable", 0, 0)
     assert "/a/b" not in rule["flags_path"]
+
+
+def test_health_reports_the_contract():
+    assert asyncio.run(health())["constraint_contract_version"] == "1"
+
+
+def test_prompt_is_unchanged_without_the_key_and_extended_with_it():
+    planner = LLMPlanner(SkillRegistry.load_default())
+    args = dict(dataset_path="d.csv", profiling_report={"columns": []},
+                global_constraints={}, include_profiling_step=False)
+    plain = planner._build_user_prompt(intent={"detected_issues": []}, **args)
+    extended = planner._build_user_prompt(intent=_intent(), **args)
+    assert "Enforced Permissions" not in plain and "Enforced Permissions" in extended
 
 
 def test_later_steps_referring_to_a_version_never_made_run_on_the_current_one(tmp_path, csv):

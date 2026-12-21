@@ -25,6 +25,17 @@ from agent.skill_registry import SkillRegistry
 logger = logging.getLogger(__name__)
 
 
+# Added to the user prompt only when the intent carries `constraints`.
+_CONSTRAINTS_PROMPT = """
+## Enforced Permissions
+`Intent.constraints.permissions` is enforced by code. Plan only within it:
+- Values may change only in `write_columns`; a column not listed there cannot be filled, coerced, reformatted, cleaned or clipped.
+- `row_removal` lists the rows that may be removed: "exact_duplicate" (identical in every cell, method "exact" without subset) and "other" (every other removal, including fuzzy or subset deduplication and removing outliers).
+- When `schema_change` is false, do not rename or add columns (no snake_case normalize_schema, no outlier action "flag"), and refer to columns by their current names.
+Steps outside these permissions are narrowed or skipped.
+"""
+
+
 class LLMPlanner:
     """
     LLM-driven planner that generates cleaning plans using an LLM,
@@ -364,6 +375,9 @@ How to use it:
 
         glossary_section = self._glossary_coverage_section(intent)
 
+        constraints_section = (
+            _CONSTRAINTS_PROMPT if "constraints" in (intent or {}) else "")
+
         feedback_section = ""
         if feedback:
             feedback_section = f"""
@@ -389,7 +403,7 @@ Based on this feedback, generate a NEW cleaning plan that addresses the remainin
 ```json
 {json.dumps(intent, indent=2, ensure_ascii=False)}
 ```
-{glossary_section}
+{glossary_section}{constraints_section}
 ## Global Constraints
 ```json
 {json.dumps(global_constraints, indent=2, ensure_ascii=False)}

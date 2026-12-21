@@ -57,6 +57,8 @@ if _PROJECT_ROOT not in sys.path:
 # ---------------------------------------------------------------------------
 mcp = FastMCP("agentic-data-cleaner")
 
+from agent.contracts.constraints import CONSTRAINT_CONTRACT_VERSION  # noqa: E402
+
 
 # ===================================================================
 # Helpers
@@ -1300,6 +1302,8 @@ async def health() -> dict:
     """
     return {
         "status": "ok",
+        # K12: permission enforcement and the unit-price check are both in place
+        "constraint_contract_version": CONSTRAINT_CONTRACT_VERSION,
         "quality_contract_version": _QUALITY_CONTRACT_VERSION,
         "execution_contract_version": _EXECUTION_CONTRACT_VERSION,
         "planner_modes_available": _planner_modes_available(),
