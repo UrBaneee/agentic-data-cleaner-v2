@@ -26,7 +26,7 @@ Params (all optional — empty params = backward-compatible blanket fill):
   knn_neighbors:  int; number of neighbors for KNN imputation (default 5,
                   only used when strategy.numeric = "knn")
 
-Post-imputation dedup removes exact duplicate rows created by mode-fill.
+Never removes rows: use `deduplicate` for that.
 """
 
 
@@ -249,23 +249,14 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
                     if not _skipped_by_dominance:
                         df[col] = _fill_categorical(df[col], categorical_strat)
 
-    # Post-imputation dedup: mode-fill can make previously-distinct rows identical.
-    dup_mask = df.duplicated(keep="first")
-    dupes_created = int(dup_mask.sum())
-    # 附录 CT.7 / 清单 (13): capture the surviving rows' positions in the input
-    # file BEFORE the reset. This step both edits cells and drops rows, so the
-    # diff cannot infer the pairing from row counts.
-    before_row_positions = [int(i) for i in df.index]
-    if dupes_created > 0:
-        before_row_positions = [int(i) for i in df.index[~dup_mask]]
-        df = df[~dup_mask].reset_index(drop=True)
-
+    # Filling only: this tool never removes rows. Removing duplicates, including
+    # ones that filling creates, is the `deduplicate` step's job.
     out_path = Path(d["data_versions"]) / \
         (Path(dataset_path).stem + "__handle_missing.csv")
     output_dataset_path = write_csv(df, out_path)
 
     diff = diff_run(dataset_path, output_dataset_path,
-                    params={"before_row_positions": before_row_positions},
+                    params={"before_row_positions": list(range(rows_before))},
                     run_dir=run_dir)
 
     result = {
@@ -273,7 +264,6 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
         "diff_path": diff["diff_path"],
         "rows_before": rows_before,
         "rows_after": len(df),
-        "duplicates_removed": dupes_created,
         "skipped_columns": skipped_cols,
     }
     result.update(result_extra)

@@ -264,7 +264,7 @@ class TestRowAlignment:
         assert ch["columns_with_changes"] == []
 
     def test_declared_alignment_is_exact_for_removal_plus_edit(self, tmp_path):
-        """handle_missing both fills cells and drops post-imputation dupes, so
+        """A step may both edit cells and drop rows, so
         neither row counts nor content can be trusted to infer the pairing —
         this is why the tools declare it."""
         before = pd.DataFrame({"k": ["a", "b", "c", "d"], "v": [1, 2, 3, 4]})

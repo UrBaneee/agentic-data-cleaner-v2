@@ -121,6 +121,7 @@ class TestToSnake:
 # handle_missing: dedup-after-imputation tests
 # ---------------------------------------------------------------------------
 from mcp_server.tools.handle_missing import run as handle_missing_run
+from mcp_server.tools.deduplicate import run as deduplicate_run
 
 
 class TestHandleMissingDedup:
@@ -147,12 +148,12 @@ class TestHandleMissingDedup:
             "age": [25, 30, 35],
         })
         result = handle_missing_run(self._write_csv(df), {}, self.run_dir)
-        assert result["duplicates_removed"] == 0
+        assert "duplicates_removed" not in result
         assert result["rows_before"] == 3
         assert result["rows_after"] == 3
 
-    def test_removes_duplicates_from_mode_fill(self):
-        """Two rows differ only in a null categorical → become duplicates after mode fill."""
+    def test_keeps_duplicates_created_by_mode_fill(self):
+        """Two rows differ only in a null categorical → become duplicates after mode fill and are kept."""
         df = pd.DataFrame({
             "id": [1, 2, 3, 3],
             "status": ["active", "active", "active", None],
@@ -160,18 +161,18 @@ class TestHandleMissingDedup:
         })
         # Row 3 (id=3, active, 80) and row 4 (id=3, None→active, 80) become identical
         result = handle_missing_run(self._write_csv(df), {}, self.run_dir)
-        assert result["duplicates_removed"] == 1
-        assert result["rows_after"] == 3
+        assert result["rows_after"] == 4
 
-    def test_removes_duplicates_from_median_fill(self):
-        """Two rows differ only in a null numeric → become duplicates after median fill."""
+    def test_keeps_duplicates_created_by_median_fill(self):
+        """Two rows differ only in a null numeric → become duplicates after median fill; only deduplicate removes them."""
         df = pd.DataFrame({
             "name": ["Alice", "Alice"],
             "score": [50.0, None],  # median = 50.0
         })
         result = handle_missing_run(self._write_csv(df), {}, self.run_dir)
-        assert result["duplicates_removed"] == 1
-        assert result["rows_after"] == 1
+        assert result["rows_after"] == 2
+        deduped = deduplicate_run(result["output_dataset_path"], {}, self.run_dir)
+        assert len(pd.read_csv(deduped["output_dataset_path"])) == 1
 
     def test_preserves_non_duplicate_rows(self):
         """After fill, rows are still unique → no rows removed."""
@@ -180,7 +181,6 @@ class TestHandleMissingDedup:
             "age": [25, None, 35],  # Bob gets median 30
         })
         result = handle_missing_run(self._write_csv(df), {}, self.run_dir)
-        assert result["duplicates_removed"] == 0
         assert result["rows_after"] == 3
 
     def test_output_file_exists(self):

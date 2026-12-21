@@ -61,7 +61,7 @@ def _content_pairs(before: "pd.DataFrame", after: "pd.DataFrame") -> List[Tuple[
     """Order-preserving content alignment, for callers that declared nothing.
 
     Every mutating tool in this repo rewrites rows in place and only ever
-    DROPS rows (deduplicate, post-imputation dedup, outlier removal) — it
+    DROPS rows (deduplicate, outlier removal) — it
     never reorders them. So the after file is the before file with some rows
     deleted and some cells edited, and a longest-common-subsequence match on
     whole-row keys recovers which surviving row is which.
