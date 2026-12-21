@@ -28,27 +28,27 @@ decision_signals:
 params_schema:
   columns:
     type: list[str]
-    description: |
-      Explicit list of columns to clean. Default: all object-dtype columns.
+    description: Columns to clean. Default is every text column.
     example: ["name", "status", "city"]
   operations:
     type: list[str]
-    default: ["trim", "collapse_whitespace", "strip_nonprintable", "normalize_empty"]
+    enum: [trim, collapse_whitespace, strip_nonprintable, normalize_empty]
     description: |
       Operations to apply (all enabled by default):
-        "trim"               — strip leading/trailing whitespace
-        "collapse_whitespace" — replace multiple internal spaces/tabs with a single space
-        "strip_nonprintable" — remove zero-width spaces and ASCII control characters
-        "normalize_empty"    — convert pseudo-null strings to real NaN
-    example: ["trim", "normalize_empty"]
+        "trim"                strip leading/trailing whitespace
+        "collapse_whitespace" collapse repeated spaces/tabs
+        "strip_nonprintable"  remove zero-width and ASCII control characters
+        "normalize_empty"     turn pseudo-null strings into empty (missing) cells
   case:
     type: str
-    description: |
-      Optionally normalize string case. Not applied by default.
-      "lower"  — convert to lowercase
-      "upper"  — convert to uppercase
-      "title"  — convert to title case
-    example: "lower"
+    enum: [lower, upper, title, none]
+    description: Optional case normalization. Not applied by default.
+  case_columns:
+    type: list[str]
+    description: Columns whose case variants are unified to the most frequent one.
+  abbreviation_columns:
+    type: list[str]
+    description: Columns whose short lowercase abbreviations are upper-cased.
 
 effects:
   produces_new_dataset_version: true

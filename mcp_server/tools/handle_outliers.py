@@ -9,6 +9,7 @@ import json
 import pandas as pd
 
 from .generate_diff import run as diff_run
+from .param_contracts import IQR_MULTIPLIER_MIN, validate_params
 
 """
 Tool: handle_outliers
@@ -18,8 +19,8 @@ What this tool does (as implemented):
 - Handles outliers in numeric columns based on params.method and params.action:
 
   methods:
-  - "quantile_clip" (default): clip to [lower_q, upper_q] quantiles (backward-compatible)
-  - "iqr": use IQR method — bounds are [Q1 - 1.5*IQR, Q3 + 1.5*IQR]
+  - "quantile_clip": bounds are the [lower_q, upper_q] quantiles
+  - "iqr" (default): bounds are [Q1 - k*IQR, Q3 + k*IQR], k = iqr_multiplier (>= 1.5)
   - "zscore": flag/clip values where abs(z) > z_threshold (default 3.0)
 
   actions:
@@ -38,7 +39,8 @@ Inputs (function signature in this file):
 - dataset_path (str): Path to the current dataset CSV.
 - run_dir (str): Stage run directory where artifacts are written.
 - params (dict, optional):
-  - method: str (default: "quantile_clip")
+  - method: str (default: "iqr"); see param_contracts.py for the full contract
+  - iqr_multiplier: float (default: 1.5) — for iqr
   - action: str (default: "clip")
   - columns: List[str] (optional, default: all numeric columns)
   - lower_q: float (default: 0.01) — for quantile_clip
@@ -92,8 +94,9 @@ def _compute_bounds(df: pd.DataFrame, col: str, method: str, params: Dict[str, A
         q1 = float(s.quantile(0.25))
         q3 = float(s.quantile(0.75))
         iqr = q3 - q1
-        lo = q1 - 1.5 * iqr
-        hi = q3 + 1.5 * iqr
+        k = float(params.get("iqr_multiplier", IQR_MULTIPLIER_MIN))
+        lo = q1 - k * iqr
+        hi = q3 + k * iqr
     elif method == "zscore":
         z_threshold = float(params.get("z_threshold", 3.0))
         mean = float(s.mean())
@@ -112,6 +115,7 @@ def _compute_bounds(df: pd.DataFrame, col: str, method: str, params: Dict[str, A
 def run(dataset_path: str, run_dir: str, params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
 
     params = params or {}
+    validate_params("handle_outliers", params)
     dirs = _ensure_dirs(run_dir)
 
     df = pd.read_csv(dataset_path)

@@ -277,7 +277,8 @@ You MUST output a JSON object with this exact structure:
     - generate_report: MUST be the final step.
 12. Output ONLY the JSON plan object. No additional text, explanation, or markdown outside the JSON.
 13. For handle_missing params, you MUST analyze each column in the profiling report and decide per-column:
-    - Set "strategy": {{"numeric": "median", "categorical": "mode"}} (or other strategies as appropriate).
+    - Set "strategy": {{"numeric": "median", "categorical": "mode"}} (numeric: median|mean|zero|knn; categorical: mode|empty|encode_missing). No other strategy values exist.
+    - handle_missing only fills values. It never removes rows; include a deduplicate step if duplicates should be removed.
     - Build "skip_columns": a list of column names that should NOT be imputed. Add a column to skip_columns if ANY of these conditions apply:
       (a) Its null_ratio > 0.5 — the column is mostly empty, filling would fabricate data.
       (b) It is an optional attribute where null is a valid/meaningful state (e.g., sleeve_length, fit, length for non-applicable product categories).
@@ -296,8 +297,9 @@ You MUST output a JSON object with this exact structure:
       (d) It represents dates encoded as numbers (year, month, day, timestamp).
     - Only let clipping apply to columns where extreme values likely indicate data errors (e.g., age, percentage, rating, score with known bounded ranges).
     - When in doubt about whether a numeric column is an ID or a measurement, add it to skip_columns — it is safer to NOT clip than to clip an ID.
-    - Keep default lower_q=0.01, upper_q=0.99 unless there's reason to adjust.
-    - Example: {{"skip_columns": ["sls_rtl", "sls_unt", "gm_product", "style", "merch_org_id", "item_number"], "lower_q": 0.01, "upper_q": 0.99}}
+    - Parameter names are checked strictly: unknown parameters, or ones that do not belong to the chosen method, are rejected.
+      method is "iqr" (default; optional iqr_multiplier >= 1.5), "zscore" (optional z_threshold) or "quantile_clip" (optional lower_q, upper_q). action is "clip", "flag" or "remove".
+    - Example: {{"skip_columns": ["sls_rtl", "sls_unt", "gm_product", "style", "merch_org_id", "item_number"], "method": "iqr"}}
 15. For normalize_schema params, specify: {{"rename_strategy": "snake_case"}}.
 16. Insert a validate_data step after any high-risk (deduplicate) step with on_guard_fail="rollback_and_halt".
 17. For clean_strings params, analyze the profiling report and set:

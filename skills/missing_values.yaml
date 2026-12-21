@@ -22,42 +22,41 @@ decision_signals:
   - critical_field_missing
   - optional_field_missing
 
-strategies:
-  analytics:
-    numeric: median
-    categorical: mode
-    datetime: keep_or_flag
-  reporting:
-    numeric: mean
-    categorical: most_frequent
-    datetime: drop_row
-  modeling:
-    numeric: median
-    categorical: encode_missing
-    datetime: drop_row
-
 params_schema:
   strategy:
     type: object
-    description: |
-      Fill strategy per data type.
-      numeric: "median" (default) | "mean" | "zero"
-      categorical: "mode" (default) | "empty" | "encode_missing"
+    keys:
+      numeric: [median, mean, zero, knn]
+      categorical: [mode, empty, encode_missing]
+    description: Fill strategy per data type. Defaults are median and mode.
     example: {"numeric": "median", "categorical": "mode"}
   skip_columns:
     type: list[str]
-    description: |
-      Column names to leave untouched (nulls preserved).
-      Use for columns where imputation would be semantically wrong,
-      e.g. optional attributes like sleeve_length, or derived/formula columns.
+    description: Columns to leave untouched (missing values preserved).
     example: ["sleeve_length", "fit", "length"]
   null_threshold:
-    type: float (0-1)
+    type: float
+    min: 0
+    max: 1
     default: 1.0
-    description: |
-      Columns with null_ratio above this value are auto-skipped.
-      Acts as a safety net: even if skip_columns misses a mostly-null column,
-      it will not be filled. Set to 0.5 to skip columns that are >50% null.
+    description: Columns with a higher missing ratio are not filled.
+  knn_neighbors:
+    type: int
+    min: 1
+    default: 5
+    description: Only with numeric strategy knn.
+  id_unique_threshold:
+    type: float
+    min: 0
+    max: 1
+    default: 0.7
+    description: Text columns more unique than this are not mode-filled.
+  mode_dominance_threshold:
+    type: float
+    min: 0
+    max: 1
+    default: 0.0
+    description: Only with categorical mode. Fill only if the mode is at least this frequent.
 
 risks:
   - Over-imputation may distort distributions

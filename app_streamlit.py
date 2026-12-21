@@ -393,9 +393,9 @@ def _render_params_form(tool: str, params: dict, key_prefix: str) -> dict:
 
     if tool == "handle_missing":
         st.caption("How should missing values be filled in?")
-        num_opts = ["median", "mean", "zero", "drop"]
-        cat_opts_display = ["most common value (mode)", "leave empty", "drop rows"]
-        cat_map   = {"mode": "most common value (mode)", "empty": "leave empty", "drop": "drop rows"}
+        num_opts = ["median", "mean", "zero", "knn"]
+        cat_opts_display = ["most common value (mode)", "leave empty", "mark as missing"]
+        cat_map   = {"mode": "most common value (mode)", "empty": "leave empty", "encode_missing": "mark as missing"}
         cat_rev   = {v: k for k, v in cat_map.items()}
         strat     = params.get("strategy", {})
         curr_num  = strat.get("numeric", "median")
@@ -414,6 +414,11 @@ def _render_params_form(tool: str, params: dict, key_prefix: str) -> dict:
                 key=f"{key_prefix}_cat",
             )
         new_params["strategy"] = {"numeric": new_num, "categorical": cat_rev.get(new_cat_disp, "mode")}
+        # Drop settings that no longer apply to the chosen strategy
+        if new_num != "knn":
+            new_params.pop("knn_neighbors", None)
+        if new_params["strategy"]["categorical"] != "mode":
+            new_params.pop("mode_dominance_threshold", None)
 
     elif tool == "deduplicate":
         st.caption("Which rows count as duplicates?")
@@ -426,10 +431,18 @@ def _render_params_form(tool: str, params: dict, key_prefix: str) -> dict:
             threshold = st.slider(
                 "How similar must two values be? (higher = stricter)",
                 min_value=50, max_value=100,
-                value=int(params.get("threshold", 85)),
+                value=int(params.get("threshold", 92)),
                 format="%d%%", key=f"{key_prefix}_thresh",
             )
             new_params["threshold"] = threshold
+            if not new_params.get("subset"):
+                st.caption("Fuzzy matching needs columns to compare; none are set, so exact matching is used.")
+                new_params["method"] = "exact"
+                new_params.pop("threshold")
+                new_params.pop("max_comparisons", None)
+        else:
+            new_params.pop("threshold", None)
+            new_params.pop("max_comparisons", None)
 
     elif tool == "handle_outliers":
         st.caption("Handle extreme / unusual values")
@@ -460,6 +473,10 @@ def _render_params_form(tool: str, params: dict, key_prefix: str) -> dict:
         a_rev = {v: k for k, v in action_labels.items()}
         new_params["method"] = m_rev[new_m]
         new_params["action"] = a_rev[new_a]
+        for name, owner in (("iqr_multiplier", "iqr"), ("lower_q", "quantile_clip"),
+                            ("upper_q", "quantile_clip"), ("z_threshold", "zscore")):
+            if new_params["method"] != owner:
+                new_params.pop(name, None)
 
     elif tool == "clean_strings":
         st.caption("String cleaning operations")

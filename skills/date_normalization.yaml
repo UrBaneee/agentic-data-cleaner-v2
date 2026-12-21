@@ -27,15 +27,15 @@ decision_signals:
 params_schema:
   date_columns:
     type: list[str]
-    description: |
-      Columns to normalize. The planner populates this from profiling columns
-      where looks_date=True. If empty, the tool is a no-op.
-    example: ["order_date", "created_at", "event_ts"]
+    description: Columns to normalize. If empty, the tool is a no-op.
+    example: ["order_date", "created_at"]
   output_format:
     type: str
-    description: |
-      strftime format string for the output values. Defaults to "%Y-%m-%d" (ISO 8601).
-    example: "%d/%m/%Y"
+    default: "%Y-%m-%d"
+    description: strftime format for the output values.
+  dayfirst_columns:
+    type: list[str]
+    description: Columns whose numeric dates are day-first (DD/MM/YYYY).
 
 effects:
   produces_new_dataset_version: true

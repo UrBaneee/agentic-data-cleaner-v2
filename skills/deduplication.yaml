@@ -23,6 +23,27 @@ decision_signals:
 default_strategy:
   keep: first
 
+params_schema:
+  method:
+    type: str
+    enum: [exact, fuzzy]
+    default: exact
+    description: Duplicate matching method.
+  subset:
+    type: list[str]
+    description: Columns to compare. Required for fuzzy; default for exact is all columns.
+  threshold:
+    type: int
+    min: 0
+    max: 100
+    default: 92
+    description: Similarity score, only with method fuzzy.
+  max_comparisons:
+    type: int
+    min: 1
+    default: 50000
+    description: Comparison cap, only with method fuzzy.
+
 risks:
   - Incorrect key selection may remove valid records
 

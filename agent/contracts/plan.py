@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from typing import TypedDict, List, Dict, Any, Optional, Set, Tuple
 
+from mcp_server.tools.param_contracts import param_errors
+
 
 # =========================================================
 # Intent Contract
@@ -280,6 +282,9 @@ def validate_plan(plan: Dict[str, Any]) -> None:
         params = step["params"]
         if not isinstance(params, dict):
             raise ValueError(f"Step[{i}].params must be a dict")
+        problems = param_errors(tool, params)
+        if problems:
+            raise ValueError(f"Step[{i}] ({tool}) params: " + "; ".join(problems))
 
         # effects (required booleans)
         effects = step["effects"]

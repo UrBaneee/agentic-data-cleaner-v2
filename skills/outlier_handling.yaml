@@ -21,32 +21,48 @@ decision_signals:
   - extreme_value_distribution
   - skewed_numeric_columns
 
-strategies:
-  analytics: flag
-  reporting: cap
-  modeling: remove_or_cap
-
 params_schema:
+  method:
+    type: str
+    enum: [iqr, zscore, quantile_clip]
+    default: iqr
+    description: Bound computation. Always set it when giving method-specific parameters.
+  action:
+    type: str
+    enum: [clip, cap, flag, remove]
+    default: clip
+    description: What to do with values outside the bounds. cap is a legacy alias of clip.
   columns:
     type: list[str]
-    description: |
-      Explicit list of columns to clip. Default: all numeric columns.
+    description: Numeric columns to process. Default is all numeric columns.
   skip_columns:
     type: list[str]
     description: |
-      Columns to exclude from outlier clipping.
-      Use for columns where extreme values are legitimate business data,
-      e.g. sales amounts (sls_rtl, sls_unt), gross margin (gm_product),
-      revenue, units, counts — clipping these destroys real signal.
+      Columns to exclude, e.g. sales amounts, margins, revenue, units and counts,
+      where extreme values are legitimate business data.
     example: ["sls_rtl", "sls_unt", "gm_product", "revenue"]
+  iqr_multiplier:
+    type: float
+    min: 1.5
+    default: 1.5
+    description: Only with method iqr.
   lower_q:
     type: float
+    min: 0
+    max: 1
     default: 0.01
-    description: Lower quantile bound for clipping.
+    description: Only with method quantile_clip.
   upper_q:
     type: float
+    min: 0
+    max: 1
     default: 0.99
-    description: Upper quantile bound for clipping.
+    description: Only with method quantile_clip.
+  z_threshold:
+    type: float
+    min: 0
+    default: 3.0
+    description: Only with method zscore.
 
 risks:
   - Removing outliers may hide real-world edge cases

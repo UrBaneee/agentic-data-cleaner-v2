@@ -847,7 +847,6 @@ class CleaningPlanner:
         else:
             static_issues = _issues_raw if isinstance(_issues_raw, list) else []
         if "near_duplicates" in static_issues:
-            params["method"] = "fuzzy"
             # Use the highest-cardinality object column identified during profiling
             near_dup_col = pr.get("duplicates", {}).get("near_duplicate_column")
             if near_dup_col:
@@ -861,6 +860,9 @@ class CleaningPlanner:
                 ]
                 if obj_cols:
                     params["subset"] = [obj_cols[0]]
+            # Fuzzy matching needs columns to compare; without any, stay exact.
+            if params.get("subset"):
+                params["method"] = "fuzzy"
 
         # Precautionary dedup (string-cleaning may reveal hidden duplicates):
         # use "medium" risk so confidence gate doesn't block it.  We know the
@@ -1298,7 +1300,6 @@ class CleaningPlanner:
         return {
             "numeric": "median",        # 数值列用中位数填充
             "categorical": "mode",      # 分类列用众数填充
-            "datetime": "drop_row"      # 日期列有缺失就删除该行
         }
    
     def _outlier_action_for_intent(self, intent: CleaningIntent) -> str:

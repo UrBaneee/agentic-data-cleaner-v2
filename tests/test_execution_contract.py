@@ -67,9 +67,9 @@ def _statuses(result):
     return [(s["execution_status"], s["skip_reason"]) for s in result["execution_plan"]["steps"]]
 
 
-def _bogus_outliers(i, **kw):
-    """A step whose tool raises."""
-    return _step(i, "handle_outliers", params={"method": "bogus", "columns": ["v"]}, **kw)
+def _failing_step(i, **kw):
+    """A step whose tool raises at run time (parameters are contract-valid)."""
+    return _step(i, "deduplicate", params={"subset": ["no_such_column"]}, **kw)
 
 
 # 1. version key
@@ -84,7 +84,7 @@ def test_status_and_skip_reason_for_each_path(tmp_path):
         _step(1, "clean_strings"),
         _step(2, "deduplicate", confidence=0.1),
         _step(3, "normalize_schema", depends_on=["s2"]),
-        _bogus_outliers(4, on_fail="continue_with_warning"),
+        _failing_step(4, on_fail="continue_with_warning"),
         _step(5, "validate_data"),
     ])
     assert _statuses(result) == [
@@ -120,7 +120,7 @@ def test_llm_plan_reading_behind_the_latest_version(tmp_path):
 
 @pytest.mark.parametrize("first", [
     _step(1, "deduplicate", confidence=0.1),
-    _bogus_outliers(1, on_fail="continue_with_warning"),
+    _failing_step(1, on_fail="continue_with_warning"),
 ])
 @pytest.mark.parametrize("second", ["clean_strings", "validate_data"])
 def test_ref_to_a_version_never_produced(tmp_path, first, second):

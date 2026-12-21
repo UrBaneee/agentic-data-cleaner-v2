@@ -7,6 +7,7 @@ import pandas as pd
 
 from ._utils import ensure_dirs, read_csv, write_csv
 from .generate_diff import run as diff_run
+from .param_contracts import validate_params
 
 """
 Tool: normalize_dates
@@ -26,6 +27,7 @@ Per-column stats returned:
 
 
 def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, Any]:
+    validate_params("normalize_dates", params)
     d = ensure_dirs(run_dir)
     df = read_csv(dataset_path)
 

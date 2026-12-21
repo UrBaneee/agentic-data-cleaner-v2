@@ -6,6 +6,7 @@ import re
 
 from ._utils import ensure_dirs, read_csv, write_csv
 from .generate_diff import run as diff_run
+from .param_contracts import validate_params
 
 """
 Tool: normalize_schema
@@ -43,6 +44,7 @@ def _to_snake(s: str) -> str:
 
 
 def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, Any]:
+    validate_params("normalize_schema", params)
     d = ensure_dirs(run_dir)
     df = read_csv(dataset_path)
 

@@ -22,6 +22,13 @@ decision_signals:
   - string_encoded_numbers
   - inconsistent_datetime_formats
 
+params_schema:
+  rename_strategy:
+    type: str
+    enum: [snake_case, keep]
+    default: snake_case
+    description: How to rename columns.
+
 risks:
   - Incorrect type casting may cause data loss
 

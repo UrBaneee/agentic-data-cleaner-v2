@@ -5,6 +5,7 @@ from pathlib import Path
 
 from ._utils import ensure_dirs, read_csv, write_csv
 from .generate_diff import run as diff_run
+from .param_contracts import validate_params
 
 """
 Tool: deduplicate
@@ -16,9 +17,9 @@ What this tool does (as implemented):
     - If params["subset"] is provided (e.g., ["email"]), drop duplicates based on those columns.
     - Otherwise, drop fully duplicated rows.
   - If params["method"] == "fuzzy":
-    - Requires params["subset"] — list of columns to match on (if empty, falls back to exact)
+    - Requires params["subset"] — list of columns to match on (empty is rejected)
     - Uses rapidfuzz for similarity matching (conditional import — if not installed, falls back to exact)
-    - threshold = params.get("threshold", 85) — similarity score 0-100
+    - threshold = params.get("threshold", 92) — similarity score 0-100
     - Algorithm: for each column in subset, compute token_sort_ratio between all pairs
     - Performance: block by first character of first subset column; cap at max_comparisons
     - Group similar records, keep the first occurrence (stable sort by index)
@@ -32,7 +33,7 @@ Inputs:
 - params (Dict[str, Any]):
   - method (str, optional): "exact" (default) or "fuzzy"
   - subset (List[str], optional): columns to consider when deduplicating.
-  - threshold (int, optional): similarity score 0-100 for fuzzy (default 85)
+  - threshold (int, optional): similarity score 0-100 for fuzzy (default 92)
   - max_comparisons (int, optional): cap on pairwise comparisons (default 50000)
 - run_dir (str): Stage run directory where artifacts are written.
 
@@ -142,6 +143,7 @@ def _is_null(val):
 
 
 def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, Any]:
+    validate_params("deduplicate", params)
     d = ensure_dirs(run_dir)
     df = read_csv(dataset_path)
 
@@ -160,22 +162,16 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
         threshold = int(params.get("threshold", 92))
         max_comparisons = int(params.get("max_comparisons", 50000))
 
-        if not subset:
-            # Fall back to exact if subset is empty
-            df2 = df.drop_duplicates(keep="first")
+        df2, groups_merged, fell_back = _fuzzy_dedup(df, subset, threshold, max_comparisons)
+        if fell_back:
+            # rapidfuzz not installed, fall back to exact
+            subset_list = subset if subset else None
+            if subset_list:
+                df2 = df.drop_duplicates(subset=subset_list, keep="first")
+            else:
+                df2 = df.drop_duplicates(keep="first")
             method = "exact"
-            warning_msg = "fuzzy method requested but subset is empty; falling back to exact"
-        else:
-            df2, groups_merged, fell_back = _fuzzy_dedup(df, subset, threshold, max_comparisons)
-            if fell_back:
-                # rapidfuzz not installed, fall back to exact
-                subset_list = subset if subset else None
-                if subset_list:
-                    df2 = df.drop_duplicates(subset=subset_list, keep="first")
-                else:
-                    df2 = df.drop_duplicates(keep="first")
-                method = "exact"
-                warning_msg = "rapidfuzz not installed; falling back to exact deduplication"
+            warning_msg = "rapidfuzz not installed; falling back to exact deduplication"
     else:
         # Default: exact
         subset = params.get("subset")
@@ -202,7 +198,7 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
 
     change_summary: Dict[str, Any] = {
         "method": method,
-        "threshold": params.get("threshold", 85) if params.get("method") == "fuzzy" else None,
+        "threshold": params.get("threshold", 92) if params.get("method") == "fuzzy" else None,
         "rows_before": rows_before,
         "rows_removed": rows_removed,
         "groups_merged": groups_merged,

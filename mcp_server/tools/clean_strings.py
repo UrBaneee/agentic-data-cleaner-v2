@@ -11,6 +11,7 @@ import pandas as pd
 
 from ._utils import ensure_dirs, write_csv
 from .generate_diff import run as diff_run
+from .param_contracts import validate_params
 
 """
 Tool: clean_strings
@@ -125,6 +126,7 @@ def _apply_case(series: pd.Series, case: str) -> pd.Series:
 # ---------------------------------------------------------------------------
 
 def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, Any]:
+    validate_params("clean_strings", params)
     d = ensure_dirs(run_dir)
     # Read with keep_default_na=False so pseudo-null strings like "N/A", "null",
     # "none", etc. arrive as actual string values and can be normalised by this tool.

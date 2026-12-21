@@ -1333,7 +1333,7 @@ async def handle_missing(
         run_dir: Directory for artifacts. Auto-generated if empty.
         skip_columns: Column names to leave untouched (nulls preserved).
         null_threshold: Auto-skip columns with null ratio above this (0-1).
-        numeric_strategy: Strategy for numeric columns: median, mean, or zero.
+        numeric_strategy: Strategy for numeric columns: median, mean, zero, or knn.
         categorical_strategy: Strategy for categorical columns: mode, empty, or encode_missing.
     """
     try:
@@ -1382,23 +1382,31 @@ async def handle_outliers(
     run_dir: str = "",
     skip_columns: list[str] | None = None,
     columns: list[str] | None = None,
-    lower_q: float = 0.01,
-    upper_q: float = 0.99,
+    lower_q: float | None = None,
+    upper_q: float | None = None,
+    method: str = "iqr",
+    iqr_multiplier: float | None = None,
 ) -> dict:
-    """Clip extreme values in numeric columns using quantile bounds.
+    """Clip extreme values in numeric columns (IQR bounds by default).
 
     Args:
         dataset_path: Path to the dataset CSV.
         run_dir: Directory for artifacts. Auto-generated if empty.
         skip_columns: Numeric columns to NOT clip (e.g. IDs, revenue).
         columns: Specific columns to clip. Empty = all numeric columns.
-        lower_q: Lower quantile for clipping (default 0.01).
-        upper_q: Upper quantile for clipping (default 0.99).
+        lower_q: Lower quantile, only with method="quantile_clip" (default 0.01).
+        upper_q: Upper quantile, only with method="quantile_clip" (default 0.99).
+        method: "iqr" (default), "zscore" or "quantile_clip".
+        iqr_multiplier: IQR multiplier, only with method="iqr" (>= 1.5, default 1.5).
     """
     try:
         from mcp_server.tools.handle_outliers import run
         run_dir = run_dir or _default_run_dir("outliers")
-        params: dict[str, Any] = {"skip_columns": skip_columns or [], "lower_q": lower_q, "upper_q": upper_q}
+        params: dict[str, Any] = {"skip_columns": skip_columns or [], "method": method}
+        for name, value in (("lower_q", lower_q), ("upper_q", upper_q),
+                            ("iqr_multiplier", iqr_multiplier)):
+            if value is not None:
+                params[name] = value
         if columns:
             params["columns"] = columns
         return run(dataset_path=dataset_path, run_dir=run_dir, params=params)

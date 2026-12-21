@@ -28,21 +28,15 @@ decision_signals:
 params_schema:
   numeric_columns:
     type: list[str]
-    description: |
-      Columns to coerce to numeric (float64). Failed parses become NaN.
-      The planner populates this from profiling columns where looks_numeric=True.
+    description: Columns to coerce to numeric.
     example: ["price", "age", "quantity"]
   date_columns:
     type: list[str]
-    description: |
-      Columns to coerce to ISO date strings (YYYY-MM-DD). Failed parses become NaN.
-      The planner populates this from profiling columns where looks_date=True.
+    description: Columns to coerce to ISO dates (YYYY-MM-DD).
     example: ["order_date", "created_at"]
   skip_columns:
     type: list[str]
-    description: |
-      Columns to leave untouched. Takes priority over numeric_columns and date_columns.
-    example: ["id_code", "zip_code"]
+    description: Columns to leave untouched. Takes priority.
 
 effects:
   produces_new_dataset_version: true

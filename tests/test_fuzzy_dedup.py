@@ -149,49 +149,14 @@ class TestFallbackWhenNoRapidFuzz:
 
 
 # ---------------------------------------------------------------------------
-# 5. Falls back to exact if subset is empty
+# 5. fuzzy without columns is rejected, never silently run as exact (C2 / W1)
 # ---------------------------------------------------------------------------
-class TestFallbackOnEmptySubset:
-    def test_empty_subset_falls_back_to_exact(self, run_env):
-        run_dir, write_csv = run_env
-        df = pd.DataFrame({
-            "name": ["Alice", "Alice", "Bob"],
-            "age": [30, 30, 25],
-        })
-        result = deduplicate_run(
-            write_csv(df),
-            {"method": "fuzzy", "subset": []},
-            run_dir,
-        )
-        out_df = pd.read_csv(result["output_dataset_path"])
-        # Should still remove exact duplicate (Alice, 30)
-        assert len(out_df) == 2
-        cs = result["change_summary"]
-        assert cs["method"] == "exact"
-        assert "warning" in cs
-
-
-# ---------------------------------------------------------------------------
-# 6. subset param required for fuzzy (fallback if missing)
-# ---------------------------------------------------------------------------
-class TestFuzzySubsetRequired:
-    def test_fuzzy_without_subset_falls_back(self, run_env):
-        run_dir, write_csv = run_env
-        df = pd.DataFrame({
-            "name": ["Alice", "Alice", "Bob"],
-        })
-        # subset not provided → should fall back gracefully
-        result = deduplicate_run(
-            write_csv(df),
-            {"method": "fuzzy"},  # no subset key
-            run_dir,
-        )
-        # Should not raise; returns a valid result
-        out_df = pd.read_csv(result["output_dataset_path"])
-        assert len(out_df) >= 1
-        cs = result["change_summary"]
-        assert "rows_before" in cs
-
+@pytest.mark.parametrize("params", [{"method": "fuzzy", "subset": []}, {"method": "fuzzy"}])
+def test_fuzzy_without_subset_is_rejected(run_env, params):
+    run_dir, write_csv = run_env
+    df = pd.DataFrame({"name": ["Alice", "Alice", "Bob"]})
+    with pytest.raises(ValueError, match="subset"):
+        deduplicate_run(write_csv(df), params, run_dir)
 
 # ---------------------------------------------------------------------------
 # 7. Keeps first occurrence when deduplicating
