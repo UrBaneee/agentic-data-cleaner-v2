@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import TypedDict, List, Dict, Any, Optional, Set
+from typing import TypedDict, List, Dict, Any, Optional, Set, Tuple
 
 
 # =========================================================
@@ -61,27 +61,77 @@ class Plan(TypedDict):
 
 # These are "planner semantic tool names".
 # MCPClient can still alias them internally.
-AVAILABLE_TOOLS: Set[str] = {
-    # profiling
-    "profile_dataset",
-    "profiling",  # allow alias if it appears
 
-    # cleaning
+# The single list of tools that change the data, in pipeline order. Everything
+# that needs to know "does this tool write a new dataset version?" reads it
+# from here: the planner prompt, the dataset_ref chain fix, both MCP response
+# filters and normalize_plan() below. A new data-changing tool goes here.
+DATA_MUTATING_TOOLS: Tuple[str, ...] = (
+    "clean_strings",
+    "coerce_types",
     "normalize_schema",
     "handle_missing",
     "normalize_dates",
     "deduplicate",
-    "remove_duplicates",  # allow common alias
     "handle_outliers",
-    "clean_strings",
-    "coerce_types",
+)
 
-    # optional extensions (keep if you have them)
-    "validate_data",
+# Accepted on input, rewritten to the canonical name before execution.
+MUTATING_TOOL_ALIASES: Dict[str, str] = {
+    "remove_duplicates": "deduplicate",
+}
+
+READ_ONLY_TOOLS: Tuple[str, ...] = (
+    "profile_dataset",
     "extract_patterns",
+    "validate_data",
     "compute_metrics",
     "generate_report",
+)
+
+READ_ONLY_TOOL_ALIASES: Dict[str, str] = {
+    "profiling": "profile_dataset",
 }
+
+AVAILABLE_TOOLS: Set[str] = {
+    *DATA_MUTATING_TOOLS,
+    *MUTATING_TOOL_ALIASES,
+    *READ_ONLY_TOOLS,
+    *READ_ONLY_TOOL_ALIASES,
+}
+
+
+def normalize_plan(plan: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Make a plan from any source (rule planner, LLM, caller-supplied preset)
+    safe to execute. Edits the plan in place and returns it; idempotent.
+
+    1. Data-changing tool aliases become the canonical name, so the confidence
+       gate, the dataset_ref chain fix and the response filters all see it.
+    2. A data-changing step always produces a new dataset version and a diff,
+       whatever the plan said: otherwise the tool runs and its output is
+       silently dropped.
+
+    Malformed steps are left alone for validate_plan() to reject.
+    """
+    steps = plan.get("steps") if isinstance(plan, dict) else None
+    if not isinstance(steps, list):
+        return plan
+
+    for step in steps:
+        if not isinstance(step, dict) or not isinstance(step.get("mcp_tool"), str):
+            continue
+        tool = MUTATING_TOOL_ALIASES.get(step["mcp_tool"], step["mcp_tool"])
+        if tool not in DATA_MUTATING_TOOLS:
+            continue
+        step["mcp_tool"] = tool
+        effects = step.get("effects")
+        if isinstance(effects, dict):
+            effects["produces_new_dataset_version"] = True
+            effects["produces_diff"] = True
+
+    return plan
+
 
 # Default planner confidence gates. Shared by every planner entry point
 # (agent/runner.py::run_two_stage and mcp_server/mcp_app.py::get_cleaning_plan)

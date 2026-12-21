@@ -677,7 +677,11 @@ async def get_cleaning_plan(
         else:
             planner = CleaningPlanner(skill_registry)
 
-        from agent.contracts.plan import DEFAULT_GLOBAL_CONSTRAINTS
+        from agent.contracts.plan import (
+            DATA_MUTATING_TOOLS,
+            DEFAULT_GLOBAL_CONSTRAINTS,
+            normalize_plan,
+        )
 
         intent = {"dataset_path": csv_path, "detected_issues": []}
         global_constraints = DEFAULT_GLOBAL_CONSTRAINTS
@@ -691,16 +695,17 @@ async def get_cleaning_plan(
             include_profiling_step=False,
         )
 
+        normalize_plan(plan)
+
         # --- Save full plan ---
         plan_path = Path(run_dir) / "cleaning_plan.json"
         plan_path.write_text(json.dumps(plan, indent=2, ensure_ascii=False), encoding="utf-8")
 
         # --- Reshape to MAEDA schema ---
-        MUTATING_TOOLS = {"normalize_schema", "handle_missing", "deduplicate", "handle_outliers"}
         steps_out = []
         for step in plan.get("steps", []):
             tool = step.get("mcp_tool", "")
-            if tool not in MUTATING_TOOLS:
+            if tool not in DATA_MUTATING_TOOLS:
                 continue  # MAEDA only cares about cleaning operations
 
             decision = step.get("decision", {})
@@ -724,6 +729,10 @@ async def get_cleaning_plan(
             elif tool == "deduplicate":
                 subset = params.get("subset", [])
                 target_column = ", ".join(subset) if subset else "all (exact row match)"
+            elif tool in ("coerce_types", "normalize_dates"):
+                # Both only touch the columns they are given.
+                cols = [*params.get("numeric_columns", []), *params.get("date_columns", [])]
+                target_column = ", ".join(cols) if cols else "none"
 
             steps_out.append({
                 "operation": tool,
@@ -821,6 +830,7 @@ async def clean_dataset(
             profile_dataset/validate_quality calls, including re-profile.
     """
     try:
+        from agent.contracts.plan import DATA_MUTATING_TOOLS
         from agent.runner import run_two_stage
         import pandas as pd
 
@@ -889,10 +899,6 @@ async def clean_dataset(
         changes_summary["needs_review_count"] = summary.get("needs_review_count", 0)
 
         # --- Extract executed_steps from run_log_stage2 ---
-        MUTATING_TOOLS = {
-            "clean_strings", "coerce_types", "normalize_schema", "handle_missing",
-            "normalize_dates", "deduplicate", "handle_outliers",
-        }
         executed_steps = []
         # step_id -> {"status", "skip_reason"}: feeds U.5 rule 4 (confidence
         # gate) below. step_id -> diff_path/diff content: feeds U.5/U.6's
@@ -948,7 +954,7 @@ async def clean_dataset(
                                 step_id[len("step_"):] if step_id.startswith("step_") else step_id
                             )
 
-                        if operation not in MUTATING_TOOLS:
+                        if operation not in DATA_MUTATING_TOOLS:
                             continue
 
                         if status == "succeeded":
@@ -984,7 +990,7 @@ async def clean_dataset(
         # --- execution_plan: the plan actually used, #17's target-state
         # field, parallel to changes_summary (results) and executed_steps
         # (outcomes). Unlike executed_steps this is NOT filtered to
-        # MUTATING_TOOLS -- it's meant as the full audit trail of what was
+        # DATA_MUTATING_TOOLS -- it's meant as the full audit trail of what was
         # planned, profiling/report steps included. ---
         plan2 = summary.get("plan2") or {}
         execution_plan_steps = []

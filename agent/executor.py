@@ -5,7 +5,7 @@ import traceback
 import json
 from typing import Any, Dict
 
-from agent.contracts.plan import Plan, validate_plan
+from agent.contracts.plan import Plan, normalize_plan, validate_plan
 from agent.state import RunState
 from mcp_server.client import MCPClient
 from agent.utils.debug import dprint
@@ -31,6 +31,9 @@ class PlanExecutor:
         """
         Main entry: plan -> run_log
         """
+
+        # Every plan passes through here, whoever built it.
+        normalize_plan(plan)
 
         # ===== ✅ Plan Contract validation (fail fast) =====
         try:

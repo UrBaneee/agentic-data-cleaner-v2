@@ -8,7 +8,7 @@ from typing import Any, Callable, Dict, Optional
 
 from dotenv import load_dotenv
 
-from agent.contracts.plan import DEFAULT_GLOBAL_CONSTRAINTS
+from agent.contracts.plan import DEFAULT_GLOBAL_CONSTRAINTS, normalize_plan
 from agent.executor import PlanExecutor
 from agent.planner import CleaningPlanner
 from agent.plan_review import cli_review_plan, format_plan_summary
@@ -345,6 +345,10 @@ def run_two_stage(
                 plan2 = plan_review_callback(plan2)
             else:
                 plan2 = cli_review_plan(plan2)
+
+        # Before the plan file is written (the changelog and a dry run read
+        # it) and after any review edits.
+        normalize_plan(plan2)
 
         plan2_path = Path(run_root_path) / f"plan_stage2{round_suffix}.json"
         plan2_path.write_text(

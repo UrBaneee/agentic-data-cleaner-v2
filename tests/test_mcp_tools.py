@@ -13,6 +13,8 @@ import pandas as pd
 import pytest
 from pathlib import Path
 
+from agent.contracts.plan import DATA_MUTATING_TOOLS
+
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -200,9 +202,8 @@ class TestGetCleaningPlan:
         csv = _make_dirty_csv(tmp_path)
         result = _run(get_cleaning_plan(csv))
 
-        MUTATING = {"normalize_schema", "handle_missing", "deduplicate", "handle_outliers"}
         for step in result["steps"]:
-            assert step["operation"] in MUTATING, (
+            assert step["operation"] in DATA_MUTATING_TOOLS, (
                 f"Non-mutating tool in MAEDA plan: {step['operation']}"
             )
 

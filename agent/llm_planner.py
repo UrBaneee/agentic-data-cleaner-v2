@@ -11,8 +11,11 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from agent.contracts.plan import (
+    normalize_plan,
     validate_plan,
     AVAILABLE_TOOLS,
+    DATA_MUTATING_TOOLS,
+    READ_ONLY_TOOLS,
     VALID_DATASET_REFS,
 )
 from agent.llm_provider import LLMProvider
@@ -235,8 +238,8 @@ You MUST output a JSON object with this exact structure:
 ## Critical Rules
 1. mcp_tool MUST be exactly one of the valid tool names. No aliases, no inventions.
 2. dataset_ref MUST be a valid dataset reference (current, v0_raw, v1, v2, etc.).
-3. Steps that mutate data (normalize_schema, handle_missing, deduplicate, handle_outliers) MUST set produces_new_dataset_version=true, produces_diff=true, and provide a new_dataset_ref (v1, v2, v3...).
-4. Non-mutating steps (profile_dataset, extract_patterns, validate_data, compute_metrics, generate_report) MUST set produces_new_dataset_version=false, produces_diff=false, new_dataset_ref=null.
+3. Steps that mutate data ({', '.join(DATA_MUTATING_TOOLS)}) MUST set produces_new_dataset_version=true, produces_diff=true, and provide a new_dataset_ref (v1, v2, v3...).
+4. Non-mutating steps ({', '.join(READ_ONLY_TOOLS)}) MUST set produces_new_dataset_version=false, produces_diff=false, new_dataset_ref=null.
 5. Dataset version tracking — THIS IS CRITICAL, follow these rules exactly:
    - The initial raw dataset is "v0_raw".
    - The FIRST mutating step reads from "v0_raw" and produces "v1".
@@ -570,6 +573,9 @@ Analyze the profiling report carefully, decide which cleaning steps are needed b
                     "on_guard_fail": "halt",
                 }
 
+        # Canonical tool names and forced effects, before anything keys on them
+        normalize_plan(raw_plan)
+
         # Fix dataset_ref version chain
         self._fix_dataset_ref_chain(raw_plan["steps"])
 
@@ -603,11 +609,6 @@ Analyze the profiling report carefully, decide which cleaning steps are needed b
         steps should reference "current" or the latest version — NOT "v0_raw".
         This method detects and corrects such errors.
         """
-        MUTATING_TOOLS = {
-            "clean_strings", "coerce_types", "normalize_schema",
-            "handle_missing", "normalize_dates", "deduplicate", "handle_outliers",
-        }
-
         latest_version: Optional[str] = None  # None means no mutation yet
 
         for step in steps:
@@ -623,10 +624,9 @@ Analyze the profiling report carefully, decide which cleaning steps are needed b
                     inputs["dataset_ref"] = "current"
 
             # Track the latest version produced by mutating steps
-            if tool in MUTATING_TOOLS and effects.get("produces_new_dataset_version"):
-                new_ref = effects.get("new_dataset_ref")
-                if new_ref:
-                    latest_version = new_ref
+            # (new_dataset_ref is optional: the executor numbers versions itself.)
+            if tool in DATA_MUTATING_TOOLS and effects.get("produces_new_dataset_version"):
+                latest_version = effects.get("new_dataset_ref") or tool
 
     @staticmethod
     def _build_artifacts(base_dir: str, plan_id: str) -> Dict[str, str]:
