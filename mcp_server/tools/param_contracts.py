@@ -77,7 +77,7 @@ PARAM_CONTRACTS: Dict[str, Dict[str, Dict[str, Any]]] = {
 
 # Keys that travel in step params but are not tool parameters: run_dir is
 # injected by the executor; the rule planner annotates two steps with intent.
-_INJECTED = ("run_dir",)
+_INJECTED = ("version_label", "run_dir",)
 _ANNOTATIONS = {"handle_missing": ("intent",), "handle_outliers": ("intent",)}
 # Set by the executor only; a plan that carries one is rejected.
 _EXECUTOR_ONLY = {"deduplicate": ("raw_text_compare",)}

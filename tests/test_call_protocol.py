@@ -301,8 +301,11 @@ def test_cancelled_request_keeps_the_gate_until_its_thread_ends(tmp_path, csv, s
 
     async def scenario():
         first = call("one")
-        while not entered.is_set():
+        for _ in range(1000):                           # never wait forever
+            if entered.is_set():
+                break
             await asyncio.sleep(0.01)
+        assert entered.is_set(), first
         first.cancel()
         with pytest.raises(asyncio.CancelledError):
             await first

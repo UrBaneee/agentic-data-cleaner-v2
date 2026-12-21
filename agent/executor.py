@@ -4,6 +4,8 @@ from __future__ import annotations
 import os
 import traceback
 import json
+import re
+from pathlib import Path
 from typing import Any, Dict
 
 from agent.contracts.plan import (
@@ -19,6 +21,13 @@ from agent.state import RunState
 from mcp_server.client import MCPClient
 from agent.utils.debug import dprint
 from datetime import datetime, timezone
+
+def _version_label(step: Dict[str, Any], run_state: RunState) -> str:
+    """Short name for the version a step writes: round, then position in the plan."""
+    match = re.search(r"_r(\d+)$", Path(run_state.run_dir).name)
+    position = next(i for i, s in enumerate(run_state.plan["steps"], 1) if s is step)
+    return f"r{match.group(1) if match else 1}_s{position:02d}"
+
 
 class PlanExecutor:
     """
@@ -176,13 +185,13 @@ class PlanExecutor:
 
             # ---- Execute MCP tool ----
             tool_params = step_params
+            tool_params["version_label"] = _version_label(step, run_state)
             tool_params["run_dir"] = step.get("artifacts", {}).get(
                 "run_dir", run_state.run_dir)  # ✅ 关键：把 run_dir 传给 client
 
             dprint("[executor] mcp_tool =", mcp_tool)
 
             if mcp_tool == "generate_report":
-                from pathlib import Path
 
                 stage2_run_dir = Path(run_state.run_dir)
                 final_csv = run_state.current_dataset_path or ""

@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any, Dict
 from pathlib import Path
 
-from ._utils import ensure_dirs, read_raw, typed_view, write_csv
+from ._utils import version_path, ensure_dirs, read_raw, typed_view, write_csv
 from .generate_diff import run as diff_run
 from .param_contracts import validate_params
 
@@ -187,8 +187,7 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
     rows_after = len(df2)
     rows_removed = rows_before - rows_after
 
-    out_path = Path(d["data_versions"]) / \
-        (Path(dataset_path).stem + "__deduplicate.csv")
+    out_path = version_path(d, dataset_path, "deduplicate", params)
     output_dataset_path = write_csv(raw.loc[df2.index], out_path)
 
     # 附录 CT.7 / 清单 (13): declare which before-row each surviving row is.

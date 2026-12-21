@@ -4,7 +4,7 @@ from typing import Any, Dict
 from pathlib import Path
 import re
 
-from ._utils import ensure_dirs, read_raw, write_csv
+from ._utils import version_path, ensure_dirs, read_raw, write_csv
 from .generate_diff import run as diff_run
 from .param_contracts import validate_params
 
@@ -52,8 +52,7 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
     if rename_strategy == "snake_case":
         df = df.rename(columns={c: _to_snake(c) for c in df.columns})
 
-    out_path = Path(d["data_versions"]) / \
-        (Path(dataset_path).stem + "__normalize_schema.csv")
+    out_path = version_path(d, dataset_path, "normalize_schema", params)
     output_dataset_path = write_csv(df, out_path)
 
     diff = diff_run(dataset_path, output_dataset_path,

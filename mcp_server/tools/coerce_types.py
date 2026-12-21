@@ -7,7 +7,7 @@ from typing import Any, Dict, List
 from pathlib import Path
 import pandas as pd
 
-from ._utils import ensure_dirs, read_raw, typed_view, write_csv
+from ._utils import version_path, ensure_dirs, read_raw, typed_view, write_csv
 from .generate_diff import run as diff_run
 from .param_contracts import validate_params
 
@@ -167,7 +167,7 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
         })
 
     # --- Write output ---
-    out_path = Path(d["data_versions"]) / (Path(dataset_path).stem + "__coerce_types.csv")
+    out_path = version_path(d, dataset_path, "coerce_types", params)
     output_dataset_path = write_csv(raw, out_path)
 
     diff = diff_run(dataset_path, output_dataset_path, params={}, run_dir=run_dir)

@@ -222,6 +222,14 @@ def ingest_dataset(dataset_path: str, output_dir: str | None = None) -> str:
     return str(csv_path)
 
 
+def version_path(dirs: dict, dataset_path: str, op: str, params: dict) -> Path:
+    """Where a tool writes its new version. The executor passes the round and
+    step as `version_label`, so names do not grow with every step; a tool
+    called on its own names it after its input."""
+    stem = params.get("version_label") or Path(dataset_path).stem
+    return Path(dirs["data_versions"]) / f"{stem}__{op}.csv"
+
+
 def _atomic_replace(out_path: Path, write_fn) -> None:
     """
     Write via a same-directory temp file + os.replace(), so a reader (MAEDA,

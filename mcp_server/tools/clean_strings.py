@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ._utils import AMBIGUOUS_NULLS, ensure_dirs, read_raw, typed_view, write_csv
+from ._utils import version_path, AMBIGUOUS_NULLS, ensure_dirs, read_raw, typed_view, write_csv
 from .generate_diff import run as diff_run
 from .param_contracts import validate_params
 
@@ -263,7 +263,7 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
             case_changes[col] = {"canonical_forms_used": len(set(replace_map.values())), "values_normalized": changed}
 
     # --- Write output ---
-    out_path = Path(d["data_versions"]) / (Path(dataset_path).stem + "__clean_strings.csv")
+    out_path = version_path(d, dataset_path, "clean_strings", params)
     output_dataset_path = write_csv(df, out_path)
 
     diff = diff_run(dataset_path, output_dataset_path, params={}, run_dir=run_dir)

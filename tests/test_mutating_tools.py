@@ -190,3 +190,21 @@ def test_normalize_plan_leaves_read_only_and_malformed_steps():
     ]}
     before = json.dumps(plan)
     assert json.dumps(normalize_plan(plan)) == before
+
+
+def test_version_names_stay_short_over_several_rounds(tmp_path):
+    """Names used to grow with every step and failed past 255 characters."""
+    import asyncio
+    import shutil
+    from pathlib import Path
+
+    from mcp_server.mcp_app import clean_dataset
+
+    source = tmp_path / ("x" * 60 + ".csv")
+    shutil.copy(Path(__file__).parent.parent / "sample_large_dirty.csv", source)
+    result = asyncio.run(clean_dataset(str(source), run_id="long", max_rounds=3,
+                                       artifact_root=str(tmp_path / "out")))
+    assert not result.get("error"), result
+    names = [p.name for p in (tmp_path / "out").rglob("data_versions/*.csv")]
+    assert names and max(map(len, names)) < 40
+    assert Path(result["cleaned_path"]).name.startswith("r")

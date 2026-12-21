@@ -4,7 +4,7 @@ from typing import Any, Dict
 from pathlib import Path
 import pandas as pd
 
-from ._utils import (ensure_dirs, read_raw, typed_view, numeric_values,
+from ._utils import (version_path, ensure_dirs, read_raw, typed_view, numeric_values,
                      has_decimals, cell_text, write_csv)
 from .generate_diff import run as diff_run
 from .param_contracts import validate_params
@@ -268,8 +268,7 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
             decimals = has_decimals(raw[col])
             raw.loc[filled, col] = [cell_text(v, decimals) for v in df.loc[filled, col]]
 
-    out_path = Path(d["data_versions"]) / \
-        (Path(dataset_path).stem + "__handle_missing.csv")
+    out_path = version_path(d, dataset_path, "handle_missing", params)
     output_dataset_path = write_csv(raw, out_path)
 
     diff = diff_run(dataset_path, output_dataset_path,

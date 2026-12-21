@@ -8,7 +8,7 @@ from typing import Any, Dict, Optional, List
 import json
 import pandas as pd
 
-from ._utils import read_raw, typed_view, numeric_values, has_decimals, cell_text, write_csv
+from ._utils import version_path, read_raw, typed_view, numeric_values, has_decimals, cell_text, write_csv
 from .generate_diff import run as diff_run
 from .param_contracts import IQR_MULTIPLIER_MIN, validate_params
 
@@ -216,8 +216,7 @@ def run(dataset_path: str, run_dir: str, params: Optional[Dict[str, Any]] = None
         before_row_positions = [int(i) for i in raw.index]
         raw = raw.reset_index(drop=True)
 
-    in_stem = Path(dataset_path).stem
-    out_path = dirs["data_versions"] / f"{in_stem}__handle_outliers.csv"
+    out_path = version_path(dirs, dataset_path, "handle_outliers", params)
     write_csv(raw, out_path)
 
     # Every other mutating tool (handle_missing/deduplicate/coerce_types/...)
