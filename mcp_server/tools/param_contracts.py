@@ -79,6 +79,8 @@ PARAM_CONTRACTS: Dict[str, Dict[str, Dict[str, Any]]] = {
 # injected by the executor; the rule planner annotates two steps with intent.
 _INJECTED = ("run_dir",)
 _ANNOTATIONS = {"handle_missing": ("intent",), "handle_outliers": ("intent",)}
+# Set by the executor only; a plan that carries one is rejected.
+_EXECUTOR_ONLY = {"deduplicate": ("raw_text_compare",)}
 
 
 class ParamContractError(ValueError):
@@ -154,12 +156,14 @@ def _conflicts(tool: str, params: Mapping[str, Any]) -> List[str]:
     return errors
 
 
-def param_errors(tool: str, params: Mapping[str, Any]) -> List[str]:
+def param_errors(tool: str, params: Mapping[str, Any], from_plan: bool = False) -> List[str]:
     """Every contract violation in `params` for `tool`; [] for other tools."""
     contract = PARAM_CONTRACTS.get(tool)
     if contract is None:
         return []
     ignored = _INJECTED + _ANNOTATIONS.get(tool, ())
+    if not from_plan:
+        ignored += _EXECUTOR_ONLY.get(tool, ())
     given = {k: v for k, v in params.items() if k not in ignored}
     errors: List[str] = []
     for name, value in given.items():

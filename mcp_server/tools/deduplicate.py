@@ -176,7 +176,10 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
     else:
         # Default: exact
         subset = params.get("subset")
-        if subset:
+        if params.get("raw_text_compare"):
+            # only rows whose text is identical in every cell (K6)
+            df2 = df.loc[~raw.duplicated(keep="first")]
+        elif subset:
             df2 = df.drop_duplicates(subset=subset, keep="first")
         else:
             df2 = df.drop_duplicates(keep="first")

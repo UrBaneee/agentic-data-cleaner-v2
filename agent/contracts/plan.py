@@ -282,7 +282,7 @@ def validate_plan(plan: Dict[str, Any]) -> None:
         params = step["params"]
         if not isinstance(params, dict):
             raise ValueError(f"Step[{i}].params must be a dict")
-        problems = param_errors(tool, params)
+        problems = param_errors(tool, params, from_plan=True)
         if problems:
             raise ValueError(f"Step[{i}] ({tool}) params: " + "; ".join(problems))
 

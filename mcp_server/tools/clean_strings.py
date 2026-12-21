@@ -127,6 +127,12 @@ def _apply_case(series: pd.Series, case: str) -> pd.Series:
 # Main entry point
 # ---------------------------------------------------------------------------
 
+def default_columns(df: pd.DataFrame) -> List[str]:
+    """Columns holding anything that is not a number (blanks and tokens count)."""
+    return [c for c in df.columns
+            if df.empty or pd.to_numeric(df[c], errors="coerce").isna().any()]
+
+
 def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, Any]:
     validate_params("clean_strings", params)
     d = ensure_dirs(run_dir)
@@ -140,9 +146,7 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
     if explicit_columns:
         target_cols = [c for c in explicit_columns if c in df.columns]
     else:
-        # columns holding anything that is not a number (blanks and tokens count)
-        target_cols = [c for c in df.columns
-                       if df.empty or pd.to_numeric(df[c], errors="coerce").isna().any()]
+        target_cols = default_columns(df)
 
     # --- Determine operations ---
     default_ops = ["trim", "collapse_whitespace", "strip_nonprintable", "normalize_empty"]
