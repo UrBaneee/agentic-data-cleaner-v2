@@ -78,7 +78,7 @@ Follow all five steps. Missing any one will break planning or execution.
 
 3. **Register in `mcp_server/client.py`** — add the tool name to `TOOL_ALIASES` so `MCPClient` can dispatch it.
 
-4. **Register in `agent/contracts/plan.py`** — add the tool name to `AVAILABLE_TOOLS`.
+4. **Register in `agent/contracts/plan.py`** — add the tool name to `DATA_MUTATING_TOOLS` if it writes a new dataset version, otherwise to `READ_ONLY_TOOLS`. `AVAILABLE_TOOLS` is built from these.
 
 5. **Wire into `agent/planner.py`** — three edits:
    - Add a `_has_<name>()` method that reads the profiling report and returns `True` when the tool should fire.
