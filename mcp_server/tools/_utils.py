@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import sys
 import uuid
 from pathlib import Path
 from datetime import datetime, timezone
@@ -215,7 +216,8 @@ def ingest_dataset(dataset_path: str, output_dir: str | None = None) -> str:
     label = suffix.lstrip(".").upper()
     print(
         f"📄 Converted {label} → CSV: {csv_path}  "
-        f"({len(df)} rows × {len(df.columns)} cols)"
+        f"({len(df)} rows × {len(df.columns)} cols)",
+        file=sys.stderr,  # stdout carries the MCP protocol
     )
     return str(csv_path)
 

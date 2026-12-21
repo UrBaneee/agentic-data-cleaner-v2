@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import uuid
 import yaml
 from datetime import datetime
@@ -18,6 +19,7 @@ from agent.contracts.plan import (
     READ_ONLY_TOOLS,
     VALID_DATASET_REFS,
 )
+from agent.call_context import CURRENT, BudgetExhausted, PlanningFailed
 from agent.llm_provider import LLMProvider
 from agent.planner import CleaningPlanner, _intent_payload
 from agent.skill_registry import SkillRegistry
@@ -34,6 +36,22 @@ _CONSTRAINTS_PROMPT = """
 - When `schema_change` is false, do not rename or add columns (no snake_case normalize_schema, no outlier action "flag"), and refer to columns by their current names.
 Steps outside these permissions are narrowed or skipped.
 """
+
+
+def rule_fallback_allowed() -> bool:
+    """CLEANER_NO_RULE_FALLBACK=1 turns a failed plan into `planning_failed`."""
+    return os.getenv("CLEANER_NO_RULE_FALLBACK", "") != "1"
+
+
+def _prompt_copy(report: Dict[str, Any], intent: Dict[str, Any]):
+    """The prompt sees base names only and no timestamps (S14)."""
+    def base(value: Dict[str, Any]) -> Dict[str, Any]:
+        out = {k: v for k, v in value.items() if k != "generated_at"}
+        if isinstance(out.get("dataset_path"), str):
+            out["dataset_path"] = Path(out["dataset_path"]).name
+        return out
+
+    return base(report), base(intent) if isinstance(intent, dict) else intent
 
 
 class LLMPlanner:
@@ -101,6 +119,13 @@ class LLMPlanner:
             return plan
 
         except Exception as e:
+            context = CURRENT.get()
+            over_budget = (context is not None and context.deadline is not None
+                           and getattr(e, "reason", None) == "budget_exhausted")
+            if over_budget or not rule_fallback_allowed():
+                if isinstance(e, PlanningFailed):
+                    raise
+                raise PlanningFailed("provider_error", str(e)) from e
             logger.warning(
                 "LLM planner failed: %s. Falling back to rule-based planner.", e
             )
@@ -144,7 +169,13 @@ class LLMPlanner:
         )
 
         last_error = None
+        reason = "provider_error"
+        context = CURRENT.get()
         for attempt in range(self.max_retries + 1):
+            remaining = context.remaining() if context else None
+            if remaining is not None and remaining <= 0:
+                raise BudgetExhausted(f"planning budget exhausted after {attempt} attempts")
+            answered = False
             try:
                 if attempt > 0:
                     retry_prompt = (
@@ -157,6 +188,7 @@ class LLMPlanner:
                     retry_prompt = user_prompt
 
                 raw_plan = self.llm.generate_json(system_prompt, retry_prompt)
+                answered = True
 
                 plan = self._postprocess_plan(
                     raw_plan,
@@ -169,11 +201,22 @@ class LLMPlanner:
                 validate_plan(plan)
                 return plan
 
+            except BudgetExhausted:
+                raise
             except Exception as e:
                 last_error = str(e)
+                reason = ("plan_validation" if answered
+                          else "invalid_json" if isinstance(e, ValueError)
+                          else "provider_error")
+                if context:
+                    context.usage.attempts_failed += 1
                 logger.warning("LLM plan attempt %d failed: %s", attempt + 1, e)
 
-        raise RuntimeError(
+        remaining = context.remaining() if context else None
+        if remaining is not None and remaining <= 0:
+            reason = "budget_exhausted"
+        raise PlanningFailed(
+            reason,
             f"LLM planner failed after {self.max_retries + 1} attempts. "
             f"Last error: {last_error}"
         )
@@ -371,6 +414,8 @@ How to use it:
     ) -> str:
         """User prompt with the specific dataset context."""
 
+        dataset_path = Path(dataset_path).name
+        profiling_report, intent = _prompt_copy(profiling_report, intent)
         truncated_report = self._truncate_profiling_report(profiling_report, intent)
 
         glossary_section = self._glossary_coverage_section(intent)
@@ -414,6 +459,14 @@ Based on this feedback, generate a NEW cleaning plan that addresses the remainin
   (If false, do NOT include a profile_dataset step; profiling was already done in stage 1.)
 {feedback_section}
 Analyze the profiling report carefully, decide which cleaning steps are needed based on the evidence, and output the plan JSON."""
+
+    def user_prompt_template(self) -> str:
+        """Every fixed text of the user prompt, rendered over placeholders (S12)."""
+        columns = [{"name": f"c{i}"} for i in range(self._TRUNCATE_BUDGET + 1)]
+        return self._build_user_prompt(
+            dataset_path="data.csv", profiling_report={"columns": columns},
+            intent={"constraints": {}, "glossary_coverage": "absent"},
+            global_constraints={}, include_profiling_step=False, feedback="<feedback>")
 
     def _get_skill_catalog(self) -> str:
         """
@@ -527,8 +580,7 @@ Analyze the profiling report carefully, decide which cleaning steps are needed b
             raw_plan["intent"] = intent
 
         intent_obj = raw_plan["intent"]
-        if "dataset_path" not in intent_obj:
-            intent_obj["dataset_path"] = dataset_path
+        intent_obj["dataset_path"] = dataset_path  # the model only saw the base name
         if "detected_issues" not in intent_obj:
             intent_obj["detected_issues"] = intent.get("detected_issues", [])
 

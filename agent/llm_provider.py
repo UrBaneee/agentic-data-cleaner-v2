@@ -7,6 +7,8 @@ import os
 import re
 from typing import Any, Dict, Optional
 
+from agent.call_context import CURRENT, BudgetExhausted
+
 
 class LLMProvider:
     """
@@ -44,7 +46,18 @@ class LLMProvider:
         """
         import litellm
 
+        context = CURRENT.get()
+        limits: Dict[str, Any] = {"max_retries": 0}  # every request is counted (S9)
+        if context is not None:
+            remaining = context.remaining()
+            if remaining is not None:
+                if remaining <= 0:
+                    raise BudgetExhausted()
+                limits["timeout"] = remaining
+            context.usage.calls += 1
+
         response = litellm.completion(
+            **limits,
             model=self.model,
             messages=[
                 {"role": "system", "content": system_prompt},
@@ -53,6 +66,8 @@ class LLMProvider:
             temperature=self.temperature,
             max_tokens=self.max_tokens,
         )
+        if context is not None:
+            context.usage.record(response)
         return response.choices[0].message.content
 
     def generate_json(self, system_prompt: str, user_prompt: str) -> Dict[str, Any]:
@@ -62,6 +77,8 @@ class LLMProvider:
         Raises ValueError if JSON parsing fails.
         """
         raw = self.generate(system_prompt, user_prompt)
+        if not raw:
+            raise ValueError("LLM response has no text")
         return self._extract_json(raw)
 
     @staticmethod

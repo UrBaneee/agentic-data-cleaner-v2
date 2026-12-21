@@ -2,6 +2,7 @@
 
 import json
 import pytest
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from agent.contracts.plan import validate_plan, AVAILABLE_TOOLS, VALID_DATASET_REF_PATTERN
@@ -658,6 +659,10 @@ class TestGlossaryCoverageGuidance:
                         "## Global Constraints", "## Configuration"):
             assert section in with_field and section in without
         # removing the added block reproduces the old prompt verbatim
+        def shown(value):  # the prompt's copy carries base names only (S14)
+            return {**value, "dataset_path": Path(value["dataset_path"]).name}
+
+        sample_intent, intent = shown(sample_intent), shown(intent)
         head, _, tail = with_field.partition(planner._GLOSSARY_COVERAGE_GUIDANCE)
         assert head + tail == without.replace(
             json.dumps(sample_intent, indent=2, ensure_ascii=False),
