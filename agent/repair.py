@@ -25,6 +25,16 @@ _ABSENT = NULL_TOKENS | AMBIGUOUS_NULLS
 _DAY_FIRST = re.compile(r"^\s*(\d{1,2})\s*[/\-.\s]")
 
 
+def slack(rows: int) -> Decimal:
+    """How far past the values seen in `rows` supporting rows a normal one may lie.
+
+    A few rows understate their own range. The margin fades as they grow in
+    number and never exceeds MARGIN, so a value the amount explanation accepts
+    is never one the quantity test calls impossible.
+    """
+    return min(MARGIN, 1 + Decimal(2) / rows)
+
+
 def places(text: str) -> int:
     """Digits after the point in a number's decimal form."""
     return max(0, -Decimal(text.strip()).as_tuple().exponent)
@@ -147,7 +157,8 @@ def repairs(data: pd.DataFrame, rule: Dict[str, Any], check: Dict[str, Any],
         if len(support) < rule["min_group_rows"]:
             continue
         qmin, qmax = _dec(quantity[support].min()), _dec(quantity[support].max())
-        amin, amax = float(amount[support].min()), float(amount[support].max())
+        amin, amax = _dec(amount[support].min()), _dec(amount[support].max())
+        k = slack(len(support))
 
         local: Dict[tuple, List[int]] = {}  # (column, value) -> rows of this group
         for column in dimensions:
@@ -184,8 +195,12 @@ def repairs(data: pd.DataFrame, rule: Dict[str, Any], check: Dict[str, Any],
             except InvalidOperation:
                 continue
             fixed = a / f
-            # the amount can be the wrong one
-            if not (qmin <= q <= qmax and amin <= float(fixed) <= amax):
+            # The amount can be the wrong one. The margin is only on the side away
+            # from where a wrong quantity would put the row: for an amount too
+            # large, that would be a quantity below those seen, and the reverse.
+            low, high = (1, k) if f > 1 else (k, 1)
+            if not (qmin <= q * low and q <= qmax * high
+                    and amin <= fixed * low and fixed <= amax * high):
                 continue
             # the quantity cannot
             if f > 1:

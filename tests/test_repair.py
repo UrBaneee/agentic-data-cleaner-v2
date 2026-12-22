@@ -14,6 +14,7 @@ import pytest
 
 from agent.contracts.plan import validate_plan
 from agent.enforcement import Enforcer
+from agent.repair import MARGIN, slack
 from mcp_server.mcp_app import clean_dataset
 from mcp_server.tools._utils import read_raw
 from test_constraints import _clean, _step
@@ -361,3 +362,36 @@ def test_day_first_dates_keep_their_order(tmp_path):
     frame["day"] = [date.fromisoformat(d).strftime("%d/%m/%Y") for d in frame["day"]]
     _scale(frame, _window(frame, (.6, .65), product="pb"), "revenue", 10)
     assert _repairs(tmp_path, frame, SHOP)[0] == {}
+
+
+def _eight(row_qty, row_total):
+    """Eight supporting rows with quantities 8..12 at 4.00 each, and one more."""
+    quantities = ["8", "9", "10", "11", "12", "9", "10", "11"]
+    rows = [{"day": str(DAY0 + timedelta(days=i)), "stand": "a", "qty": q,
+             "total": _money(int(q) * 4.0 + i / 100)} for i, q in enumerate(quantities)]
+    rows.append({"day": str(DAY0 + timedelta(days=20)), "stand": "a",
+                 "qty": row_qty, "total": row_total})
+    return pd.DataFrame(rows)
+
+
+@pytest.mark.parametrize("qty,total,repaired", [
+    ("12", "480.00", "48.00"),
+    ("14", "560.00", "56.00"),  # too large: a little above the eight rows
+    ("7", "280.00", None),      # too large and below them: the quantity may be wrong
+    ("16", "640.00", None),     # further than eight rows can explain
+    ("8", "3.20", "32.00"),
+    ("7", "2.80", "28.00"),     # too small: a little below the eight rows
+    ("14", "5.60", None),       # too small and above them
+    ("5", "2.00", None),
+])
+def test_a_few_rows_leave_a_margin_away_from_the_quantity_explanation(
+        tmp_path, qty, total, repaired):
+    found, flagged = _repairs(tmp_path, _eight(qty, total), STALL)
+    assert flagged == {8}
+    assert found == ({8: repaired} if repaired else {})
+
+
+def test_the_margin_fades_and_never_reaches_past_the_quantity_test():
+    values = [slack(n) for n in (1, 2, 4, 8, 20, 50, 1000, 100000)]
+    assert values == sorted(values, reverse=True)
+    assert max(values) == MARGIN and float(values[-1]) == pytest.approx(1, abs=1e-4)
