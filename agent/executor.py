@@ -114,6 +114,12 @@ class PlanExecutor:
                                 code=SKIP_DEPENDENCY_NOT_MET)
             return
 
+        # When only exact duplicates may be removed, every deduplication runs
+        # over the whole row, whatever method or columns the plan gave (K6).
+        if (self.enforcer is not None and mcp_tool in ("deduplicate", "remove_duplicates")
+                and self.enforcer.removal == {"exact_duplicate"}):
+            step["params"] = {"method": "exact"}
+
         # --- Confidence gate (risk-adaptive) ---
         decision = step.get("decision", {}) or {}
         confidence = decision.get("confidence")

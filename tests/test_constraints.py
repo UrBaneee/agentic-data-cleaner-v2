@@ -188,7 +188,6 @@ def test_row_removal_kinds(tmp_path, csv, removal, rows):
 
 
 @pytest.mark.parametrize("step", [
-    _step(1, "deduplicate", {"subset": ["Product"]}),
     _step(1, "handle_outliers", {"action": "remove"}),
     _step(1, "handle_outliers", {"action": "flag"}),
 ])
@@ -329,6 +328,7 @@ def test_outliers_are_never_clipped_or_removed(tmp_path, csv, params):
     ({}, [], ("skipped", "other")),                                  # permission still applies
     ({"subset": ["Product"]}, ["other"], ("skipped", "confidence_gate")),
     ({"method": "fuzzy", "subset": ["note"]}, ["other"], ("skipped", "confidence_gate")),
+    ({"subset": ["Product"]}, ["exact_duplicate", "other"], ("skipped", "confidence_gate")),
 ])
 def test_only_full_row_exact_deduplication_passes_the_gate(tmp_path, csv, params, removal,
                                                           expected):
@@ -345,3 +345,25 @@ def test_the_gate_still_holds_deduplication_without_constraints(tmp_path, csv):
     result = asyncio.run(clean_dataset(csv, plan=json.dumps(plan), run_id="g",
                                        artifact_root=str(tmp_path)))
     assert _statuses(result)[0][1:] == ("skipped", "confidence_gate")
+
+
+@pytest.mark.parametrize("params", [
+    {"subset": ["Product"]},
+    {"method": "fuzzy", "subset": ["note"], "threshold": 50, "max_comparisons": 10},
+    {"method": "exact", "subset": ["revenue"]},
+])
+@pytest.mark.parametrize("tool", ["deduplicate", "remove_duplicates"])
+def test_only_exact_duplicates_means_every_dedup_is_full_row(tmp_path, csv, params, tool):
+    result = _clean(tmp_path, csv, _intent(), [_step(1, tool, params, confidence=0.1)])
+    assert _statuses(result)[0][1:] == ("executed", None)
+    assert result["constraint_enforcement"]["blocked"] == []
+    after = read_raw(result["cleaned_path"])
+    before = read_raw(csv)
+    # only the row that repeats another cell for cell is gone
+    assert after.values.tolist() == before[~before.duplicated()].values.tolist()
+
+
+def test_a_subset_stays_a_subset_when_other_rows_may_be_removed(tmp_path, csv):
+    result = _clean(tmp_path, csv, _intent(removal=["exact_duplicate", "other"]),
+                    [_step(1, "deduplicate", {"subset": ["Product"]})])
+    assert len(read_raw(result["cleaned_path"])) == 2

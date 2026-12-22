@@ -400,3 +400,15 @@ def test_over_mcp(tmp_path, csv, stub):
     done, status = asyncio.run(scenario())
     assert done["llm_usage"] == USAGE_ONE
     assert done["planner_config_fingerprint"] == status["planner_config_fingerprint"]
+
+
+def test_an_llm_fuzzy_dedup_is_run_on_whole_rows(tmp_path, csv, stub):
+    plan = {"intent": {"dataset_path": "v0.csv", "detected_issues": []},
+            "steps": [_step(1, "deduplicate", {"method": "fuzzy", "subset": ["name"]},
+                            confidence=0.1)]}
+    stub(plan)
+    intent = _constraints()
+    intent["constraints"]["permissions"]["row_removal"] = ["exact_duplicate"]
+    result = _clean(tmp_path, csv, intent=intent)
+    assert result["execution_plan"]["steps"][0]["execution_status"] == "executed", result
+    assert len(read_raw(result["cleaned_path"])) == 2
