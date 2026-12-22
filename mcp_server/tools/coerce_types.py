@@ -9,6 +9,7 @@ import pandas as pd
 
 from ._utils import version_path, ensure_dirs, read_raw, typed_view, write_csv
 from .generate_diff import run as diff_run
+from .number_text import convert_column, mostly_numbers
 from .param_contracts import validate_params
 
 logger = logging.getLogger(__name__)
@@ -109,6 +110,23 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
 
         from_dtype = str(df[col].dtype)
         original = df[col].copy()
+
+        # Set by the executor under `constraints`: write amounts given as text
+        # as numbers, blank the placeholders, and leave what could mean two things.
+        if params.get("text_numbers") and mostly_numbers(raw[col]):
+            before = raw[col]
+            found = convert_column(before.tolist())
+            converted = before.map(found["converted"])
+            blanked = before.isin(found["blanked"])
+            raw[col] = converted.where(converted.notna(), before.mask(blanked, ""))
+            columns_coerced.append({
+                "column": col,
+                "converted_count": int(converted.notna().sum()),
+                "blanked_count": int(blanked.sum()),
+                "unresolved_count": int(before.isin(found["unresolved"]).sum()),
+                "unresolved_examples": [str(v) for v in found["unresolved"][:5]],
+            })
+            continue
 
         # A value that parses is already written as a number; one that does
         # not keeps its original text. Nothing in the data is rewritten.

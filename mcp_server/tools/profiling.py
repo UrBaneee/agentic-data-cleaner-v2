@@ -8,6 +8,7 @@ import pandas as pd
 
 from ._utils import AMBIGUOUS_NULLS, ensure_dirs, read_csv, write_json, utc_now
 from .column_stats import add_column_stats
+from .number_text import mostly_numbers, number_facts
 
 """
 Tool: profiling
@@ -165,6 +166,12 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
         inferred_type = str(s.dtype)
 
         looks_numeric = _looks_numeric_series(s)
+        # amounts written as text ("$1,234.50", "-") are numbers too
+        written = {}
+        if s.dtype == "object" and not looks_numeric:
+            looks_numeric = mostly_numbers(s.dropna().astype(str))
+        if s.dtype == "object" and looks_numeric:
+            written = number_facts(s.dropna().astype(str))
 
         # Identifier guard: check whether this column is a formatted code (zip,
         # phone, SSN, barcode…) that should NOT be coerced to float.
@@ -310,6 +317,7 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
                 "whitespace_padded_count": whitespace_padded_count,
                 "case_inconsistent": bool(case_inconsistent),
                 "abbreviation_casing": bool(abbreviation_casing),
+                **written,
             }
         )
 

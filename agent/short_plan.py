@@ -29,7 +29,7 @@ Reply with one JSON object and nothing else:
 
 TOOL_TEXTS: Dict[str, str] = {
     "clean_strings": 'trims text, turns placeholders such as "N/A" into blanks, unifies case. For padded values, placeholders or inconsistent case. params: {"operations": ["trim", "collapse_whitespace", "strip_nonprintable", "normalize_empty"], "columns": [text columns], "case_columns": [few-valued category columns with inconsistent case]}',
-    "coerce_types": 'turns numbers stored as text into numbers. For a text column that looks numeric and is not a date or a code. params: {"numeric_columns": [...]}',
+    "coerce_types": 'turns amounts written as text (currency marks, separators, accounting negatives) into numbers and blanks placeholder words; what has two readings is left. For every column with formatted_number_count or placeholder_count that looks numeric and is not a date or a code. params: {"numeric_columns": [...]}',
     "normalize_schema": 'renames columns to snake_case. For names with spaces or mixed case. params: {"rename_strategy": "snake_case"}',
     "handle_missing": 'fills blanks. A blank number is filled only from a unit-price rule, never statistically; other blanks take the most common value. For any blank. params: {"strategy": {"categorical": "mode"}, "skip_columns": [columns to leave blank: blank is meaningful, free text, derived, or mostly empty; never a rule\'s amount column]}. "categorical" is mode, empty or encode_missing.',
     "normalize_dates": 'rewrites dates as YYYY-MM-DD. For a text date column whose formats differ. params: {"date_columns": [...]}',
@@ -45,7 +45,8 @@ FUZZY_TEXT = ' Near-duplicates may also be removed: {"method": "fuzzy", "subset"
 _COLUMN_FACTS = (
     "inferred_type", "null_ratio", "unique_ratio", "example_values", "looks_numeric",
     "looks_date", "dayfirst_likely", "is_identifier", "pseudo_null_count",
-    "whitespace_padded_count", "case_inconsistent", "abbreviation_casing")
+    "whitespace_padded_count", "case_inconsistent", "abbreviation_casing",
+    "formatted_number_count", "placeholder_count")
 
 
 def available_tools(constraints: Mapping[str, Any], can_repair: bool,

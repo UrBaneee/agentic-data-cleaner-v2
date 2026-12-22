@@ -21,6 +21,7 @@ from agent.repair import repairs
 from mcp_server.tools._utils import (
     AMBIGUOUS_NULLS, NULL_TOKENS, numeric_values, read_raw, typed_view, write_json)
 from mcp_server.tools.clean_strings import default_columns
+from mcp_server.tools.number_text import mostly_numbers
 from mcp_server.tools.normalize_schema import _to_snake
 
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
@@ -41,7 +42,8 @@ class PermissionViolation(RuntimeError):
 
 def _numeric_columns(raw: pd.DataFrame) -> List[str]:
     view = typed_view(raw)
-    return [c for c in raw.columns if numeric_values(view[c]) is not None]
+    return [c for c in raw.columns
+            if numeric_values(view[c]) is not None or mostly_numbers(raw[c])]
 
 
 def _decimals(texts: pd.Series) -> int:
@@ -211,6 +213,8 @@ class Enforcer:
                 out["rule_fills"] = fills
             return out
 
+        if tool == "coerce_types":
+            out["text_numbers"] = True
         if tool in ("coerce_types", "normalize_dates"):
             keys = [k for k in ("numeric_columns", "date_columns") if params.get(k)]
             if not keys:
