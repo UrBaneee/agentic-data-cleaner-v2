@@ -24,6 +24,7 @@ _SAFE_NAME = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
 NOT_WRITABLE = "column_not_writable"
 NO_REMOVAL = "row_removal_not_allowed"
 NO_SCHEMA = "schema_change_not_allowed"
+NO_OUTLIER_CHANGE = "outlier_change_not_allowed"
 
 
 class PermissionViolation(RuntimeError):
@@ -99,26 +100,16 @@ class Enforcer:
             return out
 
         if tool == "handle_outliers":
-            action = params.get("action", "clip")
-            if action == "flag":
+            # Outliers are never capped or removed under constraints, whatever
+            # the permissions say. Flagging only adds a column.
+            if params.get("action", "clip") == "flag":
                 return out if self.schema_change else skip(NO_SCHEMA)
-            if action == "remove":
-                return out if "other" in self.removal else skip(NO_REMOVAL)
             view = typed_view(raw)
             skipped = set(params.get("skip_columns", []))
-            requested = params.get("columns") or [
-                c for c in columns if numeric_values(view[c]) is not None]
-            requested = [c for c in requested if c not in skipped]
-            allowed = [c for c in requested if c in writable and c in columns]
-            denied = [c for c in requested if c not in allowed]
-            if not allowed:
-                if denied:
-                    return skip(NOT_WRITABLE, denied)
-                out.pop("columns", None)  # nothing numeric to work on
-                return out
-            excluded(denied)
-            out["columns"] = allowed
-            return out
+            numeric = [c for c in columns if numeric_values(view[c]) is not None]
+            requested = [c for c in params.get("columns") or numeric
+                         if c in numeric and c not in skipped]
+            return skip(NO_OUTLIER_CHANGE, requested)
 
         if tool == "handle_missing":
             view = typed_view(raw)

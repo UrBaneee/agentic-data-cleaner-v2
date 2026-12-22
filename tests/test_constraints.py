@@ -123,7 +123,7 @@ def test_only_writable_cells_change_and_the_rule_flags(tmp_path, csv):
     for column in ("Product", "units", "note"):
         assert after[column].tolist() == before[column].tolist()
     assert after["revenue"].iloc[4] != ""          # filled: writable
-    assert after["revenue"].iloc[2] != "300"       # clipped: writable
+    assert after["revenue"].iloc[2] == "300"       # outliers are never clipped
 
     echo = result["constraint_enforcement"]
     assert echo["enforced"] is True and echo["constraint_contract_version"] == "1"
@@ -131,7 +131,7 @@ def test_only_writable_cells_change_and_the_rule_flags(tmp_path, csv):
     assert [(b["mcp_tool"], b["effect"], b["reason"]) for b in echo["blocked"]] == [
         ("clean_strings", "columns_excluded", "column_not_writable"),
         ("handle_missing", "columns_excluded", "column_not_writable"),
-        ("handle_outliers", "columns_excluded", "column_not_writable")]
+        ("handle_outliers", "step_skipped", "outlier_change_not_allowed")]
     rule = echo["rule_results"][0]
     assert (rule["status"], rule["rows_flagged"], rule["rows_repaired"]) == ("checked", 1, 0)
     assert rule["rows_checked"] == 6 and rule["rows_unchecked"] == 1
@@ -305,3 +305,17 @@ def test_rule_planner_runs_within_any_permissions(tmp_path, csv, write):
     assert all(s[1] != "failed" for s in _statuses(result))
     before, after = read_raw(csv), read_raw(result["cleaned_path"])
     assert list(before.columns) == list(after.columns)
+
+
+@pytest.mark.parametrize("params", [
+    {}, {"action": "clip"}, {"action": "cap"}, {"action": "remove"}])
+def test_outliers_are_never_clipped_or_removed(tmp_path, csv, params):
+    intent = _intent(write=["revenue"], removal=["exact_duplicate", "other"])
+    result = _clean(tmp_path, csv, intent, [
+        _step(1, "handle_outliers", params),
+        _step(2, "clean_strings", {"columns": ["revenue"]}, depends_on=["s1"])])
+    assert [s[1:] for s in _statuses(result)] == [("skipped", "other"), ("executed", None)]
+    assert result["needs_review"] is False
+    assert read_raw(result["cleaned_path"])["revenue"].tolist() == read_raw(csv)["revenue"].tolist()
+    blocked = result["constraint_enforcement"]["blocked"][0]
+    assert (blocked["reason"], blocked["columns"]) == ("outlier_change_not_allowed", ["revenue", "units"])
