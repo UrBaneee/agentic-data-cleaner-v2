@@ -8,7 +8,7 @@ decided from the imported input, so it does not depend on which other steps ran.
 from __future__ import annotations
 
 import re
-from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal, InvalidOperation
 from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
@@ -38,6 +38,41 @@ def slack(rows: int) -> Decimal:
 def places(text: str) -> int:
     """Digits after the point in a number's decimal form."""
     return max(0, -Decimal(text.strip()).as_tuple().exponent)
+
+
+def only_amount(a: Decimal, f: Decimal, low: Decimal, high: Decimal,
+                decimals: int) -> Optional[Decimal]:
+    """The one amount, at the column's precision, that a cell reading `a` can
+    have been before it was scaled by `f`, given that its unit price lay between
+    `low` and `high` times the quantity. None when there is none or several.
+
+    A cell with more decimals than the column lost nothing, so only a/f can have
+    been meant. Otherwise the cell may have been rounded, and every amount that
+    rounds to it is possible. Then a few rows may understate the range of their
+    prices, so no second amount may come into it even if it were that much
+    wider again.
+    """
+    # a file written from floating point can read 5590.599999999999 for 5590.6
+    a = Decimal(format(float(a), ".15g"))
+    unit = Decimal(1).scaleb(-decimals)
+    half = unit / 2
+    spread = high - low
+    low, high = low - half, high + half
+    if f > 1 or places(str(a)) > decimals:
+        value = a / f
+        if value != value.quantize(unit) or not low <= value <= high:
+            return None
+        return value.quantize(unit)
+    def possible(bottom: Decimal, top: Decimal) -> range:
+        """Those that round to the cell, between `bottom` and `top`, in units."""
+        first = (max(bottom, (a - half) / f) / unit).to_integral_value(rounding=ROUND_CEILING)
+        last = (min(top, (a + half) / f) / unit).to_integral_value(rounding=ROUND_FLOOR)
+        return range(int(first), int(last) + 1)
+
+    seen = possible(low, high)
+    if len(seen) != 1 or len(possible(low - spread, high + spread)) != 1:
+        return None
+    return (seen[0] * unit).quantize(unit)
 
 
 def _dec(value: float) -> Decimal:
@@ -159,6 +194,8 @@ def repairs(data: pd.DataFrame, rule: Dict[str, Any], check: Dict[str, Any],
         qmin, qmax = _dec(quantity[support].min()), _dec(quantity[support].max())
         amin, amax = _dec(amount[support].min()), _dec(amount[support].max())
         k = slack(len(support))
+        prices = check["price"].loc[support]
+        cheapest, dearest = _dec(prices.min()), _dec(prices.max())
 
         local: Dict[tuple, List[int]] = {}  # (column, value) -> rows of this group
         for column in dimensions:
@@ -214,8 +251,11 @@ def repairs(data: pd.DataFrame, rule: Dict[str, Any], check: Dict[str, Any],
                     continue
             if swept(row):
                 continue
-            found[row] = format(
-                fixed.quantize(Decimal(1).scaleb(-decimals), rounding=ROUND_HALF_EVEN), "f")
+            # and the file must say which amount it was, not only which factor
+            value = only_amount(a, f, cheapest * q, dearest * q, decimals)
+            if value is None:
+                continue
+            found[row] = format(value, "f")
 
     # identical rows share the decision
     out = {i: found[r] for i, r in enumerate(same) if r in found}

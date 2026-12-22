@@ -379,8 +379,8 @@ def _eight(row_qty, row_total):
     ("14", "560.00", "56.00"),  # too large: a little above the eight rows
     ("7", "280.00", None),      # too large and below them: the quantity may be wrong
     ("16", "640.00", None),     # further than eight rows can explain
-    ("8", "3.20", "32.00"),
-    ("7", "2.80", "28.00"),     # too small: a little below the eight rows
+    ("8", "3.20", None),        # too small and rounded: 31.95 to 32.04 all read 3.20
+    ("7", "2.80", None),
     ("14", "5.60", None),       # too small and above them
     ("5", "2.00", None),
 ])
@@ -395,3 +395,44 @@ def test_the_margin_fades_and_never_reaches_past_the_quantity_test():
     values = [slack(n) for n in (1, 2, 4, 8, 20, 50, 1000, 100000)]
     assert values == sorted(values, reverse=True)
     assert max(values) == MARGIN and float(values[-1]) == pytest.approx(1, abs=1e-4)
+
+
+def _listed(cells):
+    """Thirty rows at exactly 4.00 a unit, then rows whose amount cell is given."""
+    rows = [{"day": str(DAY0 + timedelta(days=i)), "stand": "main", "qty": str(5 + i % 8),
+             "total": _money((5 + i % 8) * 4.0)} for i in range(30)]
+    rows += [{"day": str(DAY0 + timedelta(days=40 + 20 * n)), "stand": "main",
+              "qty": qty, "total": total} for n, (qty, total) in enumerate(cells)]
+    return pd.DataFrame(rows)
+
+
+@pytest.mark.parametrize("qty,total,repaired", [
+    ("8", "320.00", "32.00"),
+    ("8", "3.20", "32.00"),     # one price for all, so only 32.00 rounds to 3.20
+    ("8", "0.32", "32.00"),
+    ("8", "320.05", None),      # not a shifted amount: a shift ends in 0
+    ("8", "400.00", None),      # 40.00 is not a price of this table
+    ("8", "256.00", None),      # eight times, not ten
+])
+def test_only_an_amount_the_file_determines_is_written(tmp_path, qty, total, repaired):
+    found, flagged = _repairs(tmp_path, _listed([(qty, total)]), STALL)
+    assert flagged == {30}
+    assert found == ({30: repaired} if repaired else {})
+
+
+@pytest.mark.parametrize("total,repaired", [
+    ("3.202", "32.02"),   # more decimals than the column: nothing was lost
+    ("3.2016", None),     # no amount with two decimals becomes this
+    ("3.20", None),
+])
+def test_an_unrounded_small_amount_is_restored_and_a_rounded_one_is_not(
+        tmp_path, total, repaired):
+    frame = _eight("8", total)
+    frame.loc[8, "total"] = total
+    found, _ = _repairs(tmp_path, frame, STALL)
+    assert found == ({8: repaired} if repaired else {})
+
+
+def test_floating_point_noise_in_a_cell_is_not_a_digit(tmp_path):
+    found, _ = _repairs(tmp_path, _listed([("8", "319.99999999999997")]), STALL)
+    assert found == {30: "32.00"}
