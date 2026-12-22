@@ -1,0 +1,314 @@
+{
+  "intent": {
+    "dataset_path": "v0.csv",
+    "detected_issues": [
+      "missing_values",
+      "possible_duplicates",
+      "date_format_inconsistency",
+      "outlier_candidates"
+    ]
+  },
+  "steps": [
+    {
+      "step_id": "step_01_extract_patterns",
+      "skill_name": "Dirty Pattern Extraction",
+      "mcp_tool": "extract_patterns",
+      "depends_on": [],
+      "inputs": {
+        "dataset_ref": "current",
+        "requires": ["profiling_report"]
+      },
+      "params": {},
+      "expected_outputs": ["detected_patterns", "pattern_tags"],
+      "effects": {
+        "mutates_dataset": false,
+        "produces_new_dataset_version": false,
+        "new_dataset_ref": null,
+        "produces_diff": false,
+        "reversible": "not_applicable"
+      },
+      "decision": {
+        "why": "Mandatory pre-cleaning analysis step. Profiling found four static issues with no historical patterns attached, so this run's recurring anomalies (two blank revenue cells, one exact duplicate row) are extracted and tagged for reuse in future runs.",
+        "signals": [
+          "issues_detected contains missing_values and possible_duplicates",
+          "duplicates.duplicate_row_count = 1 (exact_row method)",
+          "revenue null_ratio 0.00995 with all other columns at 0.0"
+        ],
+        "risk_level": "low",
+        "assumptions": [
+          "No curated glossary exists for this source, so extracted patterns are purely mechanical (null pattern on revenue, exact-row duplication) with no business labels attached"
+        ],
+        "confidence": 0.85
+      },
+      "guards": {
+        "preconditions": ["profiling_report available from stage 1"],
+        "postconditions": ["detected_patterns and pattern_tags emitted"],
+        "on_guard_fail": "continue_with_warning"
+      }
+    },
+    {
+      "step_id": "step_02_handle_missing",
+      "skill_name": "Missing Value Handling",
+      "mcp_tool": "handle_missing",
+      "depends_on": ["step_01_extract_patterns"],
+      "inputs": {
+        "dataset_ref": "v0_raw",
+        "requires": ["profiling_report", "cleaning_intent"]
+      },
+      "params": {
+        "strategy": {
+          "numeric": "median",
+          "categorical": "mode"
+        },
+        "skip_columns": ["date", "region", "product", "units"],
+        "null_threshold": 0.5
+      },
+      "expected_outputs": ["cleaned_dataset_path", "missing_value_summary"],
+      "effects": {
+        "mutates_dataset": true,
+        "produces_new_dataset_version": true,
+        "new_dataset_ref": "v1",
+        "produces_diff": true,
+        "reversible": "reversible_with_diff"
+      },
+      "decision": {
+        "why": "Profiling flags missing_values: revenue has null_ratio 0.00995 (about 2 of 201 rows) and is the only column with blanks. Enforced permissions allow filling a blank amount only from the checked unit-price rule sales_unit_price (amount_column revenue, quantity_column units, group_by product, group_median reference, relative_tolerance 0.5, min_group_rows 30, min_consistent_share 0.9); statistical numeric fill is disallowed. Revenue is therefore NOT in skip_columns, while date, region, product and units are skipped (each has null_ratio 0.0 and none are in write_columns except units, which is not a rule-covered amount). null_threshold 0.5 is kept as a safety net.",
+        "signals": [
+          "issues_detected contains missing_values",
+          "revenue null_ratio 0.00995 > 0; all other columns 0.0",
+          "unit_price_rules.sales_unit_price covers revenue via units grouped by product",
+          "permissions.write_columns = [revenue, units]"
+        ],
+        "risk_level": "medium",
+        "assumptions": [
+          "No glossary definition exists for revenue; it is treated mechanically as the amount column named in sales_unit_price without asserting any business meaning",
+          "product unique_ratio 0.0149 implies roughly 3 groups of ~67 rows, mechanically satisfying min_group_rows 30 for the rule check",
+          "The strategy block is declarative only; execution must fill revenue exclusively via the checked rule, never statistically"
+        ],
+        "confidence": 0.8
+      },
+      "guards": {
+        "preconditions": [
+          "revenue is listed in permissions.write_columns",
+          "sales_unit_price rule present with amount_column=revenue and quantity_column=units",
+          "revenue null_ratio 0.00995 is below null_threshold 0.5"
+        ],
+        "postconditions": [
+          "revenue has no remaining nulls after the rule-checked fill",
+          "no numeric value was filled statistically; only rule-approved cells changed",
+          "no column outside write_columns [revenue, units] was modified"
+        ],
+        "on_guard_fail": "halt"
+      }
+    },
+    {
+      "step_id": "step_03_repair_magnitude",
+      "skill_name": "Magnitude Repair",
+      "mcp_tool": "repair_magnitude",
+      "depends_on": ["step_02_handle_missing"],
+      "inputs": {
+        "dataset_ref": "v1",
+        "requires": ["cleaning_intent", "missing_value_summary"]
+      },
+      "params": {},
+      "expected_outputs": ["repaired_dataset_path", "repair_summary"],
+      "effects": {
+        "mutates_dataset": true,
+        "produces_new_dataset_version": true,
+        "new_dataset_ref": "v2",
+        "produces_diff": true,
+        "reversible": "reversible_with_diff"
+      },
+      "decision": {
+        "why": "The sales_unit_price rule covers an amount column (revenue) that sits inside write_columns, which enables one magnitude-repair pass. Cells where revenue appears scaled by a power of ten relative to the product-group unit price can be corrected; the code decides which cells, and only when exactly one repair is possible. Planned once, after handle_missing and before deduplicate (normalize_dates is not planned because date is outside write_columns and cannot be reformatted).",
+        "signals": [
+          "unit_price_rules.sales_unit_price covers amount column revenue",
+          "revenue is in permissions.write_columns",
+          "outlier_row_count 28 hints at value anomalies; magnitude repair targets only unambiguous power-of-ten cases among them"
+        ],
+        "risk_level": "medium",
+        "confidence": 0.9,
+        "assumptions": [
+          "Any magnitude error present is a single power-of-ten scaling; otherwise this step is a no-op",
+          "No glossary entry for revenue, so the repair is anchored solely to the intent's rule parameters, not to a business definition"
+        ]
+      },
+      "guards": {
+        "preconditions": [
+          "sales_unit_price rule checkable against v1 (min_group_rows 30 and min_consistent_share 0.9 satisfiable per product group)",
+          "each candidate cell admits exactly one power-of-ten repair"
+        ],
+        "postconditions": [
+          "only unambiguous power-of-ten cells in revenue were changed",
+          "no column outside write_columns [revenue, units] was modified"
+        ],
+        "on_guard_fail": "halt"
+      }
+    },
+    {
+      "step_id": "step_04_deduplicate",
+      "skill_name": "Deduplication",
+      "mcp_tool": "deduplicate",
+      "depends_on": ["step_03_repair_magnitude"],
+      "inputs": {
+        "dataset_ref": "v2",
+        "requires": ["profiling_report"]
+      },
+      "params": {
+        "method": "exact"
+      },
+      "expected_outputs": ["deduplicated_dataset_path", "deduplication_summary"],
+      "effects": {
+        "mutates_dataset": true,
+        "produces_new_dataset_version": true,
+        "new_dataset_ref": "v3",
+        "produces_diff": true,
+        "reversible": "reversible_with_diff"
+      },
+      "decision": {
+        "why": "Profiling reports 1 exact duplicate row (duplicate_row_ratio 0.004975, exact_row method). Permissions allow removal of exact duplicates only, so method 'exact' is used across all columns without a subset, and no fuzzy matching is planned. The step runs after value repairs so duplicate comparison operates on final values.",
+        "signals": [
+          "issues_detected contains possible_duplicates",
+          "duplicates.method = exact_row with duplicate_row_count = 1",
+          "permissions.row_removal includes exact_duplicate"
+        ],
+        "risk_level": "high",
+        "confidence": 0.9,
+        "assumptions": [
+          "The identical row pair is a redundant re-record rather than two coincidentally identical legitimate sales; no glossary entry was available to confirm, but identity across all five columns including date (unique_ratio 0.2687) supports redundancy"
+        ]
+      },
+      "guards": {
+        "preconditions": [
+          "permissions.row_removal includes exact_duplicate",
+          "exact duplicate rows are still present at v2"
+        ],
+        "postconditions": [
+          "row_count drops from 201 to 200; only exact duplicate rows removed",
+          "no subset-based or fuzzy matching was applied"
+        ],
+        "on_guard_fail": "halt"
+      }
+    },
+    {
+      "step_id": "step_05_validate_data",
+      "skill_name": "Validation",
+      "mcp_tool": "validate_data",
+      "depends_on": ["step_04_deduplicate"],
+      "inputs": {
+        "dataset_ref": "current",
+        "requires": []
+      },
+      "params": {
+        "validation_rules": {
+          "expected_row_count": 200,
+          "max_row_loss_ratio": 0.01,
+          "schema_change_allowed": false,
+          "column_null_ratio_max": {
+            "revenue": 0.0
+          }
+        }
+      },
+      "expected_outputs": ["validation_report"],
+      "effects": {
+        "mutates_dataset": false,
+        "produces_new_dataset_version": false,
+        "new_dataset_ref": null,
+        "produces_diff": false,
+        "reversible": "not_applicable"
+      },
+      "decision": {
+        "why": "Mandatory gate after the high-risk deduplicate step. It confirms only the exact duplicate was removed, the schema is unchanged (schema_change=false, 5 original column names preserved), the rule-filled revenue has no residual nulls, and no column outside write_columns changed.",
+        "signals": [
+          "high-risk step deduplicate immediately precedes this gate",
+          "permissions.schema_change = false and row_removal limited to exact_duplicate",
+          "expected final row count 201 - 1 = 200"
+        ],
+        "risk_level": "low",
+        "confidence": 0.85,
+        "assumptions": [
+          "Validation rules mirror the enforced permissions mechanically; no business thresholds are asserted because no glossary is available"
+        ]
+      },
+      "guards": {
+        "preconditions": ["step_04_deduplicate completed and produced v3"],
+        "postconditions": [
+          "row_count == 200 and column set unchanged (date, region, product, revenue, units)",
+          "revenue null_ratio == 0",
+          "validation_report produced with no excessive_row_loss or schema_mismatch"
+        ],
+        "on_guard_fail": "rollback_and_halt"
+      }
+    },
+    {
+      "step_id": "step_06_compute_metrics",
+      "skill_name": "Cleaning Quality Metrics",
+      "mcp_tool": "compute_metrics",
+      "depends_on": ["step_05_validate_data"],
+      "inputs": {
+        "dataset_ref": "current",
+        "requires": ["initial_profiling", "diffs"]
+      },
+      "params": {},
+      "expected_outputs": ["metrics_report"],
+      "effects": {
+        "mutates_dataset": false,
+        "produces_new_dataset_version": false,
+        "new_dataset_ref": null,
+        "produces_diff": false,
+        "reversible": "not_applicable"
+      },
+      "decision": {
+        "why": "Mandatory end-of-run metric computation. It compares the initial profiling of v0_raw against the final state (v3) using the diffs from handle_missing, repair_magnitude and deduplicate to quantify null reduction, row loss and value changes within write_columns.",
+        "signals": [
+          "three mutating steps produced diffs (v0_raw to v1, v1 to v2, v2 to v3)"
+        ],
+        "risk_level": "low",
+        "assumptions": [],
+        "confidence": 0.85
+      },
+      "guards": {
+        "preconditions": ["diffs exist for all mutating steps"],
+        "postconditions": ["metrics_report produced"],
+        "on_guard_fail": "continue_with_warning"
+      }
+    },
+    {
+      "step_id": "step_07_generate_report",
+      "skill_name": "Cleaning Report Generation",
+      "mcp_tool": "generate_report",
+      "depends_on": ["step_06_compute_metrics"],
+      "inputs": {
+        "dataset_ref": "current",
+        "requires": ["run_log", "metrics_report", "detected_patterns"]
+      },
+      "params": {},
+      "expected_outputs": ["report_markdown", "report_json"],
+      "effects": {
+        "mutates_dataset": false,
+        "produces_new_dataset_version": false,
+        "new_dataset_ref": null,
+        "produces_diff": false,
+        "reversible": "not_applicable"
+      },
+      "decision": {
+        "why": "Mandatory final step. The report must also record two detected issues left unaddressed by design: date_format_inconsistency (date is outside write_columns and cannot be reformatted) and outlier_candidates (28 IQR-flagged rows; clipping/removal is forbidden and a 'flag' action would add a column while schema_change=false). No normalization steps were planned for clean_strings, coerce_types or normalize_schema because profiling shows no dirty strings, no type inconsistencies (revenue is already float64, units int64) and permissions forbid schema changes.",
+        "signals": [
+          "issues_detected includes date_format_inconsistency with date not in write_columns",
+          "issues_detected includes outlier_candidates with no permitted outlier action",
+          "profiling shows no dirty_string_values, case_inconsistency or type_inconsistency"
+        ],
+        "risk_level": "low",
+        "assumptions": [
+          "Unaddressed issues are documented as permission-constrained, not as overlooked problems"
+        ],
+        "confidence": 0.85
+      },
+      "guards": {
+        "preconditions": ["run_log, metrics_report and detected_patterns available"],
+        "postconditions": ["report_markdown and report_json produced"],
+        "on_guard_fail": "continue_with_warning"
+      }
+    }
+  ]
+}

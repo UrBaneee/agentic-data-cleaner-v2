@@ -334,7 +334,7 @@ You MUST output a JSON object with this exact structure:
 
 ## Critical Rules
 1. mcp_tool MUST be exactly one of the valid tool names. No aliases, no inventions.
-2. dataset_ref MUST be a valid dataset reference (current, v0_raw, v1, v2, etc.).
+2. dataset_ref MUST be a valid dataset reference (current, v0_raw, v1, v2, etc.). inputs.requires MUST stay an empty list: express ordering with depends_on only.
 3. Steps that mutate data ({', '.join(_PROMPT_MUTATING_TOOLS)}) MUST set produces_new_dataset_version=true, produces_diff=true, and provide a new_dataset_ref (v1, v2, v3...).
 4. Non-mutating steps ({', '.join(READ_ONLY_TOOLS)}) MUST set produces_new_dataset_version=false, produces_diff=false, new_dataset_ref=null.
 5. Dataset version tracking — THIS IS CRITICAL, follow these rules exactly:
@@ -635,6 +635,8 @@ Analyze the profiling report carefully, decide which cleaning steps are needed b
         if "steps" not in raw_plan or not isinstance(raw_plan["steps"], list):
             raw_plan["steps"] = []
 
+        raw_plan.pop("dropped_requires", None)
+
         # Patch each step for missing structural fields
         for step in raw_plan["steps"]:
             if "depends_on" not in step:
@@ -643,8 +645,15 @@ Analyze the profiling report carefully, decide which cleaning steps are needed b
                 step["inputs"] = {"dataset_ref": "current"}
             if "dataset_ref" not in step["inputs"]:
                 step["inputs"]["dataset_ref"] = "current"
-            if "requires" not in step["inputs"]:
-                step["inputs"]["requires"] = []
+            # `requires` would look up an earlier output by name at run time and
+            # fail the step on a name nothing produced. No tool reads such a
+            # value and a model cannot know the names, so none is kept; order is
+            # what depends_on says. What was there is recorded.
+            asked = step["inputs"].get("requires")
+            if asked:
+                raw_plan.setdefault("dropped_requires", []).append(
+                    {"step_id": step.get("step_id"), "requires": asked})
+            step["inputs"]["requires"] = []
             if "params" not in step:
                 step["params"] = {}
             if "expected_outputs" not in step:
