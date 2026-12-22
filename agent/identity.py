@@ -76,6 +76,7 @@ def planner_config_fingerprint() -> str:
     return canonical_sha256({
         "system_prompt": planner._build_system_prompt(),
         "user_prompt_template": planner.user_prompt_template(),
+        "short_prompt": planner.short_prompt_texts(),
         "model": planner.llm.model,
         "endpoint_sha256": _endpoint_sha256(planner.llm.model),
         "temperature": planner.llm.temperature,

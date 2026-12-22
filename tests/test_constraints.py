@@ -8,6 +8,7 @@ import pytest
 
 from agent.contracts.plan import DEFAULT_GLOBAL_CONSTRAINTS
 from agent.enforcement import Enforcer, PermissionViolation
+from agent import short_plan
 from agent.llm_planner import LLMPlanner
 from agent.skill_registry import SkillRegistry
 from mcp_server.mcp_app import clean_dataset, health, profile_dataset, validate_quality
@@ -259,13 +260,22 @@ def test_health_reports_the_contract():
     assert asyncio.run(health())["constraint_contract_version"] == "2"
 
 
-def test_prompt_is_unchanged_without_the_key_and_extended_with_it():
+def test_the_short_prompt_offers_only_what_the_permissions_allow():
     planner = LLMPlanner(SkillRegistry.load_default())
-    args = dict(dataset_path="d.csv", profiling_report={"columns": []},
-                global_constraints={}, include_profiling_step=False)
-    plain = planner._build_user_prompt(intent={"detected_issues": []}, **args)
-    extended = planner._build_user_prompt(intent=_intent(), **args)
-    assert "Enforced Permissions" not in plain and "Enforced Permissions" in extended
+    report = {"columns": [{"name": "note", "inferred_type": "object", "null_ratio": 0.0},
+                          {"name": "revenue", "inferred_type": "float64", "null_ratio": 0.1}]}
+
+    def offered(intent):
+        text = planner._build_short_user_prompt(report, intent)
+        return [t for t in short_plan.TOOL_TEXTS if f"- {t}:" in text]
+
+    assert offered(_intent(write=["note"], rules=[], removal=[])) == [
+        "clean_strings", "coerce_types", "handle_missing", "normalize_dates"]
+    assert offered(_intent(write=[], rules=[], removal=["exact_duplicate"])) == ["deduplicate"]
+    # a number can only be filled or repaired through a unit-price rule
+    assert offered(_intent(write=["revenue"], rules=[], removal=[])) == []
+    assert offered(_intent(write=["revenue"], removal=[])) == [
+        "handle_missing", "repair_magnitude"]
 
 
 def test_later_steps_referring_to_a_version_never_made_run_on_the_current_one(tmp_path, csv):

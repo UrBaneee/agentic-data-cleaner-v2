@@ -11,6 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from agent import short_plan
 from agent.contracts.plan import (
     normalize_plan,
     validate_plan,
@@ -30,27 +31,8 @@ from mcp_server.tools.column_stats import STATS_KEYS
 logger = logging.getLogger(__name__)
 
 
-# Added to the user prompt only when the intent carries `constraints`.
-# The system prompt is the same for every request; rule-only tools are
-# introduced in the user prompt of the requests that can use them.
+# The full form, for requests without `constraints`, never offers a rule tool.
 _PROMPT_MUTATING_TOOLS = tuple(t for t in DATA_MUTATING_TOOLS if t not in RULE_TOOLS)
-
-_CONSTRAINTS_PROMPT = """
-## Enforced Permissions
-`Intent.constraints.permissions` is enforced by code. Plan only within it:
-- Values may change only in `write_columns`; a column not listed there cannot be filled, coerced, reformatted or cleaned.
-- `row_removal` lists the rows that may be removed: "exact_duplicate" (identical in every cell, method "exact" without subset) and "other" (every other removal, including fuzzy or subset deduplication).
-- When `schema_change` is false, do not rename or add columns (no snake_case normalize_schema, no outlier action "flag"), and refer to columns by their current names.
-- Outliers are never clipped or removed: do not plan handle_outliers with action "clip" or "remove".
-- Missing numeric values are never filled statistically. handle_missing fills a blank amount only from a checked rule in `unit_price_rules`; for that, plan handle_missing and do not list the amount column in its skip_columns. This overrides the general guidance on which columns to skip.
-Steps outside these permissions are narrowed or skipped.
-"""
-
-
-_REPAIR_PROMPT = """
-## Magnitude repair
-A unit-price rule covers an amount column in `write_columns`, so one more mutating tool is available: mcp_tool "repair_magnitude". It repairs an amount scaled by a power of ten where only one repair is possible; code decides which cells. Plan it once, with empty params, decision.risk_level "medium" and decision.confidence 0.9, after handle_missing and normalize_dates and before deduplicate.
-"""
 
 
 def _can_repair(intent: Any) -> bool:
@@ -190,15 +172,22 @@ class LLMPlanner:
     ) -> Dict[str, Any]:
         """Core LLM planning logic with retry."""
 
-        system_prompt = self._build_system_prompt()
-        user_prompt = self._build_user_prompt(
-            dataset_path=dataset_path,
-            profiling_report=profiling_report,
-            intent=intent,
-            global_constraints=global_constraints,
-            include_profiling_step=include_profiling_step,
-            feedback=feedback,
-        )
+        # A request with `constraints` gets the short form (agent/short_plan.py);
+        # every other caller gets the prompt and reply it always had.
+        short = "constraints" in (intent or {})
+        if short:
+            system_prompt = short_plan.SYSTEM_PROMPT
+            user_prompt = self._build_short_user_prompt(profiling_report, intent, feedback)
+        else:
+            system_prompt = self._build_system_prompt()
+            user_prompt = self._build_user_prompt(
+                dataset_path=dataset_path,
+                profiling_report=profiling_report,
+                intent=intent,
+                global_constraints=global_constraints,
+                include_profiling_step=include_profiling_step,
+                feedback=feedback,
+            )
 
         last_error = None
         reason = "provider_error"
@@ -225,6 +214,8 @@ class LLMPlanner:
                 # not a plan, and would otherwise be filled in as an empty one.
                 if not (isinstance(raw_plan, dict) and isinstance(raw_plan.get("steps"), list)):
                     raise ValueError("the reply has no steps")
+                if short:
+                    raw_plan = short_plan.expand(raw_plan, intent)
 
                 plan = self._postprocess_plan(
                     raw_plan,
@@ -463,11 +454,6 @@ How to use it:
 
         glossary_section = self._glossary_coverage_section(intent)
 
-        constraints_section = (
-            _CONSTRAINTS_PROMPT if "constraints" in (intent or {}) else "")
-        if _can_repair(intent):
-            constraints_section += _REPAIR_PROMPT
-
         feedback_section = ""
         if feedback:
             feedback_section = f"""
@@ -493,7 +479,7 @@ Based on this feedback, generate a NEW cleaning plan that addresses the remainin
 ```json
 {json.dumps(intent, indent=2, ensure_ascii=False)}
 ```
-{glossary_section}{constraints_section}
+{glossary_section}
 ## Global Constraints
 ```json
 {json.dumps(global_constraints, indent=2, ensure_ascii=False)}
@@ -505,14 +491,41 @@ Based on this feedback, generate a NEW cleaning plan that addresses the remainin
 {feedback_section}
 Analyze the profiling report carefully, decide which cleaning steps are needed based on the evidence, and output the plan JSON."""
 
+    def _build_short_user_prompt(
+        self, profiling_report: Dict[str, Any], intent: Dict[str, Any],
+        feedback: Optional[str] = None,
+    ) -> str:
+        report, shown = _prompt_copy(profiling_report, intent)
+        prompt = short_plan.user_prompt(
+            self._truncate_profiling_report(report, shown), shown, _can_repair(intent))
+        if feedback:
+            prompt += ("\n## Previous round\nThe table above is the result of an earlier "
+                       "cleaning round. Plan only what is still wrong:\n" + feedback)
+        return prompt
+
+    def short_prompt_texts(self) -> Dict[str, Any]:
+        """Every fixed text of the short form (S12)."""
+        columns = [{"name": f"c{i}"} for i in range(self._TRUNCATE_BUDGET + 1)]
+        columns[0]["inferred_type"] = "object"  # so every tool is listed
+        everything = {
+            "constraints": {
+                "permissions": {"write_columns": ["c0"], "row_removal": ["other"],
+                                "schema_change": True},
+                "unit_price_rules": [{"amount_column": "c0"}]},
+            "glossary": ["<term>"]}
+        return {
+            "system_prompt": short_plan.SYSTEM_PROMPT,
+            "tools": short_plan.TOOL_TEXTS,
+            "user_prompt_template": self._build_short_user_prompt(
+                {"columns": columns}, everything, "<feedback>"),
+        }
+
     def user_prompt_template(self) -> str:
         """Every fixed text of the user prompt, rendered over placeholders (S12)."""
         columns = [{"name": f"c{i}"} for i in range(self._TRUNCATE_BUDGET + 1)]
         return self._build_user_prompt(
             dataset_path="data.csv", profiling_report={"columns": columns},
-            intent={"constraints": {"permissions": {"write_columns": ["c0"]},
-                                    "unit_price_rules": [{"amount_column": "c0"}]},
-                    "glossary_coverage": "absent"},
+            intent={"glossary_coverage": "absent"},
             global_constraints={}, include_profiling_step=False, feedback="<feedback>")
 
     def _get_skill_catalog(self) -> str:

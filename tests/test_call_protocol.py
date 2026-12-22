@@ -193,7 +193,7 @@ def _notes_plan():
 def test_constraints_end_to_end(tmp_path, csv, stub):
     fake = stub(GOOD)
     result = _clean(tmp_path, csv, intent=_constraints())
-    assert "Enforced Permissions" in fake.requests[0]["messages"][1]["content"]
+    assert "## Available tools" in fake.requests[0]["messages"][1]["content"]
     after = read_raw(result["cleaned_path"])
     assert after["name"].tolist() == ["a", "b", "a"]        # writable: trimmed
     assert after["score"].tolist() == ["1", "", "1"]
