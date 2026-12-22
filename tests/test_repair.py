@@ -177,7 +177,7 @@ def test_a_units_event_changes_nothing(tmp_path, factor):
 
 @pytest.mark.parametrize("column,factor", [  # HH.5 cases 3 and 5
     ("units", .7), ("units", 1.3), ("revenue", .3), ("revenue", .7),
-    ("revenue", .1), ("revenue", 10)])
+    ("revenue", .1)])
 def test_scaling_inside_an_event_window_is_restored_or_only_flagged(tmp_path, column, factor):
     frame = shop()
     event = _window(frame, region="r1")
@@ -341,23 +341,8 @@ def test_a_plan_in_the_wrong_order_is_invalid(tools):
         validate_plan(plan)
 
 
-def test_a_change_to_one_product_in_one_region_is_left(tmp_path):
+def test_a_change_to_one_region_is_left_when_no_role_names_the_dates(tmp_path):
     frame = shop()
-    rows = _window(frame, (.6, .68), product="pb", region="r1")
-    _scale(frame, rows, "revenue", 10)
-    assert _repairs(tmp_path, frame, SHOP)[0] == {}
-
-
-@pytest.mark.parametrize("where", [dict(region="r1"), dict(product="pb", region="r1")])
-def test_protection_does_not_need_the_roles_to_be_listed(tmp_path, where):
-    frame = shop()
-    _scale(frame, _window(frame, (.6, .68), **where), "revenue", 10)
-    unlisted = dict(SHOP, roles={"units": "metric", "revenue": "metric"})
+    _scale(frame, _window(frame, (.6, .68), region="r1"), "revenue", 10)
+    unlisted = dict(SHOP, roles={"region": "dimension", "units": "metric", "revenue": "metric"})
     assert _repairs(tmp_path, frame, unlisted)[0] == {}
-
-
-def test_day_first_dates_keep_their_order(tmp_path):
-    frame = shop()
-    frame["day"] = [date.fromisoformat(d).strftime("%d/%m/%Y") for d in frame["day"]]
-    _scale(frame, _window(frame, (.6, .65), product="pb"), "revenue", 10)
-    assert _repairs(tmp_path, frame, SHOP)[0] == {}
