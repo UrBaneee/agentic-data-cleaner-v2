@@ -1,4 +1,4 @@
-"""The `constraints` block of an intent payload (constraint contract "1", K1-K5).
+"""The `constraints` block of an intent payload (constraint contract "2", K1-K5).
 
 Its presence turns enforcement on. Anything that does not validate fails the
 whole call; nothing ever falls back to "not enforced".
@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Mapping, Sequence
 
-CONSTRAINT_CONTRACT_VERSION = "1"
+CONSTRAINT_CONTRACT_VERSION = "2"
 ROW_REMOVAL_KINDS = ("exact_duplicate", "other")
 COLUMN_ROLES = ("metric", "dimension", "time", "filter")
 

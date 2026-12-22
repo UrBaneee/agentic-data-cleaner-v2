@@ -32,9 +32,11 @@ logger = logging.getLogger(__name__)
 _CONSTRAINTS_PROMPT = """
 ## Enforced Permissions
 `Intent.constraints.permissions` is enforced by code. Plan only within it:
-- Values may change only in `write_columns`; a column not listed there cannot be filled, coerced, reformatted, cleaned or clipped.
-- `row_removal` lists the rows that may be removed: "exact_duplicate" (identical in every cell, method "exact" without subset) and "other" (every other removal, including fuzzy or subset deduplication and removing outliers).
+- Values may change only in `write_columns`; a column not listed there cannot be filled, coerced, reformatted or cleaned.
+- `row_removal` lists the rows that may be removed: "exact_duplicate" (identical in every cell, method "exact" without subset) and "other" (every other removal, including fuzzy or subset deduplication).
 - When `schema_change` is false, do not rename or add columns (no snake_case normalize_schema, no outlier action "flag"), and refer to columns by their current names.
+- Outliers are never clipped or removed: do not plan handle_outliers with action "clip" or "remove".
+- Missing numeric values are never filled statistically. handle_missing fills a blank amount only from a checked rule in `unit_price_rules`; for that, plan handle_missing and do not list the amount column in its skip_columns. This overrides the general guidance on which columns to skip.
 Steps outside these permissions are narrowed or skipped.
 """
 

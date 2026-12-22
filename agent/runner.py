@@ -296,7 +296,7 @@ def run_two_stage(
     row_tracker = RowTracker(dataset_path)
     executor = PlanExecutor(mcp_client=mcp, row_tracker=row_tracker)
 
-    # Constraint contract "1": the key's presence turns enforcement on.
+    # Constraint contract "2": the key's presence turns enforcement on.
     enforcer = None
     if has_constraints(intent):
         block = validate_constraints(intent, list(read_raw(dataset_path).columns))

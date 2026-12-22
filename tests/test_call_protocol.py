@@ -89,7 +89,7 @@ def _constraints(write=("name",)):
         "analysis": {"resolution_status": "full",
                      "resolved_columns": [{"name": c, "role": "dimension"} for c in write]},
         "column_scope": {"columns": list(write)},
-        "constraints": {"constraint_contract_version": "1",
+        "constraints": {"constraint_contract_version": "2",
                         "permissions": {"write_columns": list(write), "row_removal": [],
                                         "schema_change": False},
                         "unit_price_rules": []}}

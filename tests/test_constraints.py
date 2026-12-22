@@ -1,4 +1,4 @@
-"""C2b: constraint contract "1" (appendix V.2, K1-K13)."""
+"""Constraint contract "2" (appendix JJ.3, K1-K13)."""
 import asyncio
 import copy
 import json
@@ -44,7 +44,7 @@ def _intent(write=("revenue",), removal=("exact_duplicate",), schema=False,
             {"name": c, "role": "metric"} for c in relevant]},
         "column_scope": {"columns": list(relevant), "mutation": "advisory"},
         "constraints": {
-            "constraint_contract_version": "1",
+            "constraint_contract_version": "2",
             "permissions": {"write_columns": list(write), "row_removal": list(removal),
                             "schema_change": schema},
             "unit_price_rules": [_rule()] if rules is None else rules,
@@ -93,7 +93,8 @@ def _bad(change):
     _intent(rules=[_rule(quantity_column="revenue")]),
     _intent(rules=[_rule(), _rule()]),
     _intent(rules=[_rule(min_group_rows=0)]),
-    _bad(lambda i: i["constraints"].update(constraint_contract_version="2")),
+    _bad(lambda i: i["constraints"].update(constraint_contract_version="1")),
+    _bad(lambda i: i["constraints"].update(constraint_contract_version="3")),
 ])
 def test_invalid_constraints_fail_all_three_tools(tmp_path, csv, intent):
     calls = [
@@ -126,7 +127,7 @@ def test_only_writable_cells_change_and_the_rule_flags(tmp_path, csv):
     assert after["revenue"].iloc[2] == "300"       # outliers are never clipped
 
     echo = result["constraint_enforcement"]
-    assert echo["enforced"] is True and echo["constraint_contract_version"] == "1"
+    assert echo["enforced"] is True and echo["constraint_contract_version"] == "2"
     assert echo["permissions"] == intent["constraints"]["permissions"]
     assert [(b["mcp_tool"], b["effect"], b["reason"]) for b in echo["blocked"]] == [
         ("clean_strings", "columns_excluded", "column_not_writable"),
@@ -256,7 +257,7 @@ def test_rule_that_cannot_be_checked(tmp_path, csv):
 
 
 def test_health_reports_the_contract():
-    assert asyncio.run(health())["constraint_contract_version"] == "1"
+    assert asyncio.run(health())["constraint_contract_version"] == "2"
 
 
 def test_prompt_is_unchanged_without_the_key_and_extended_with_it():
