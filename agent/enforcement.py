@@ -52,7 +52,7 @@ def _decimals(texts: pd.Series) -> int:
         except InvalidOperation:
             continue
         if isinstance(exponent, int):
-            most = max(most, min(-exponent, 12))
+            most = max(most, min(-exponent, 15))  # a double holds no more
     return most
 
 

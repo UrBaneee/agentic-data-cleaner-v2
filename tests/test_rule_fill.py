@@ -80,6 +80,15 @@ def test_why_an_amount_stays_blank(tmp_path, sales, over, steps, reason):
     assert _reasons(flags)[4] == reason
 
 
+@pytest.mark.parametrize("quantity", ["0", "-3", "n/a"])
+def test_a_row_without_a_positive_quantity_is_not_filled(tmp_path, quantity):
+    path = tmp_path / "in.csv"
+    path.write_text(SALES.replace("a,,3,x", f"a,,{quantity},x"))
+    result = _clean(tmp_path, str(path), _sales_intent(), [_step(1, "handle_missing")])
+    _, flags = _rule_result(result)
+    assert _reasons(flags)[4] == "no_quantity"
+
+
 def test_a_group_with_a_negative_amount_is_not_filled(tmp_path):
     path = tmp_path / "in.csv"
     path.write_text(SALES.replace("a,5.00,2,y", "a,-5.00,2,y"))
