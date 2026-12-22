@@ -7,7 +7,7 @@ import os
 import re
 from typing import Any, Dict, Optional
 
-from agent.call_context import CURRENT, BudgetExhausted
+from agent.call_context import CURRENT, BudgetExhausted, ReplyTruncated
 
 
 MAX_TOKENS_ENV = "CLEANER_LLM_MAX_TOKENS"
@@ -84,7 +84,10 @@ class LLMProvider:
         )
         if context is not None:
             context.usage.record(response)
-        return response.choices[0].message.content
+        choice = response.choices[0]
+        if getattr(choice, "finish_reason", None) == "length":
+            raise ReplyTruncated(self.max_tokens)  # before anything parses it
+        return choice.message.content
 
     def generate_json(self, system_prompt: str, user_prompt: str) -> Dict[str, Any]:
         """

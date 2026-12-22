@@ -26,6 +26,17 @@ class BudgetExhausted(PlanningFailed):
         super().__init__("budget_exhausted", message)
 
 
+class ReplyTruncated(PlanningFailed):
+    """The reply stopped at the token limit, so the same request would again.
+    Reported under an existing reason: the reply is not usable JSON."""
+
+    def __init__(self, limit: int):
+        super().__init__(
+            "invalid_json",
+            f"the model's reply was cut off at max_tokens={limit} (finish_reason=length); "
+            "it was not parsed or retried; raise CLEANER_LLM_MAX_TOKENS")
+
+
 def _get(obj: Any, key: str) -> Any:
     if obj is None:
         return None

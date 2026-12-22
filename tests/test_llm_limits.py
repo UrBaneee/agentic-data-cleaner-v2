@@ -63,3 +63,38 @@ def test_the_limit_is_part_of_the_planner_identity(monkeypatch):
     default = identity.planner_config_fingerprint()
     monkeypatch.setenv("CLEANER_LLM_MAX_TOKENS", "16384")
     assert identity.planner_config_fingerprint() != default
+
+
+# a plan cut short, as it might arrive: bare, in a code fence, and after prose
+# that already holds a complete small object
+CUT = json.dumps(GOOD)[:-40]
+TRUNCATED = {
+    "bare": CUT,
+    "fenced": "```json\n" + CUT,
+    "small object first": 'I will use {"method": "exact"} here.\n```json\n{"intent": {"data',
+    "nothing at all": "",
+    "a whole plan": json.dumps(GOOD),
+}
+
+
+@pytest.mark.parametrize("reply", TRUNCATED.values(), ids=TRUNCATED)
+def test_a_cut_off_reply_fails_planning_once_and_is_not_parsed(
+        tmp_path, stub, monkeypatch, reply):
+    monkeypatch.setenv("CLEANER_NO_RULE_FALLBACK", "1")
+    monkeypatch.setattr(LLMProvider, "_extract_json",
+                        staticmethod(lambda text: pytest.fail("parsed a cut off reply")))
+    fake = stub(reply, finish_reason="length")
+    result = _clean(tmp_path)
+    assert (result["error_type"], result["reason"]) == ("planning_failed", "invalid_json")
+    assert "cut off at max_tokens=4096" in result["message"]
+    assert len(fake.requests) == 1
+    assert (result["llm_usage"]["calls"], result["llm_usage"]["attempts_failed"]) == (1, 1)
+    assert "cleaned_path" not in result
+
+
+def test_with_rule_fallback_the_reason_is_recorded(tmp_path, stub):
+    fake = stub(TRUNCATED["bare"], finish_reason="length")
+    plan = _clean(tmp_path)["execution_plan"]
+    assert plan["planner_mode_used"] == "rule"
+    assert "finish_reason=length" in plan["planner_fallback_reason"]
+    assert len(fake.requests) == 1

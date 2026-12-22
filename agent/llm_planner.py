@@ -20,7 +20,8 @@ from agent.contracts.plan import (
     READ_ONLY_TOOLS,
     VALID_DATASET_REFS,
 )
-from agent.call_context import CURRENT, BudgetExhausted, PlanningFailed
+from agent.call_context import (
+    CURRENT, BudgetExhausted, PlanningFailed, ReplyTruncated)
 from agent.llm_provider import LLMProvider
 from agent.planner import CleaningPlanner, _intent_payload
 from agent.skill_registry import SkillRegistry
@@ -236,6 +237,10 @@ class LLMPlanner:
                 return plan
 
             except BudgetExhausted:
+                raise
+            except ReplyTruncated:
+                if context:
+                    context.usage.attempts_failed += 1
                 raise
             except Exception as e:
                 last_error = str(e)
