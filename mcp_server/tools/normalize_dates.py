@@ -37,6 +37,15 @@ def _is_ambiguous(value: Any) -> bool:
     return first <= 12 and second <= 12 and first != second
 
 
+def parse_date(value: Any, dayfirst: bool) -> Any:
+    """One cell as a timestamp, or NaT."""
+    if pd.isna(value):
+        return pd.NaT
+    # A year-first date (2022-06-01) is never day-first
+    return pd.to_datetime(
+        value, dayfirst=dayfirst and not re.match(r"^\s*\d{4}", str(value)), errors="coerce")
+
+
 def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, Any]:
     validate_params("normalize_dates", params)
     d = ensure_dirs(run_dir)
@@ -65,12 +74,7 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
         # parsing handles each value independently and is essential for columns
         # that contain a mix of date formats (e.g. ISO + DD/MM/YYYY + long-form).
         # dayfirst kwarg controls how ambiguous dates like "01/02/2024" are parsed.
-        parsed = df[col].apply(
-            # A year-first date (2022-06-01) is never day-first
-            lambda v: pd.to_datetime(
-                v, dayfirst=dayfirst and not re.match(r"^\s*\d{4}", str(v)), errors="coerce")
-            if pd.notna(v) else pd.NaT
-        )
+        parsed = df[col].apply(lambda v: parse_date(v, dayfirst))
         # Format successfully-parsed values; a failed parse keeps its text
         ok = parsed.notna()
         raw.loc[ok, col] = [v.strftime(output_format) for v in parsed[ok]]
