@@ -21,6 +21,7 @@ FACTORS = tuple(Decimal(f) for f in ("10", "100", "1000", "0.1", "0.01", "0.001"
 MARGIN = Decimal("1.5")   # how far past the group's quantities a quantity is impossible
 WINDOW, BEFORE = 10, 5    # neighbouring rows looked at for a swept change
 SWEPT = 3                 # candidates off the same way that, at half a window, stop repairs
+_ABSENT = NULL_TOKENS | AMBIGUOUS_NULLS
 _DAY_FIRST = re.compile(r"^\s*(\d{1,2})\s*[/\-.\s]")
 
 
@@ -33,28 +34,42 @@ def _dec(value: float) -> Decimal:
     return Decimal(repr(float(value)))
 
 
+def _day_first(texts: List[str]) -> bool:
+    """Day first when any value cannot be read month first."""
+    return any(int(m.group(1)) > 12 for m in map(_DAY_FIRST.match, texts) if m)
+
+
+def _stamp(text: str, dayfirst: bool) -> Optional[int]:
+    """One cell's time as a sortable number, None where it does not parse."""
+    stamp = parse_date(text, dayfirst)
+    if pd.isna(stamp):
+        return None
+    return (stamp.tz_convert(None) if stamp.tzinfo else stamp).value
+
+
 def _times(texts: List[str]) -> Dict[str, Optional[int]]:
-    """{text: its time as a sortable number, None where it does not parse}."""
-    present = [t for t in dict.fromkeys(texts) if t not in NULL_TOKENS | AMBIGUOUS_NULLS]
-    # day first when any value cannot be read month first
-    dayfirst = any(int(m.group(1)) > 12 for m in map(_DAY_FIRST.match, present) if m)
+    present = [t for t in dict.fromkeys(texts) if t not in _ABSENT]
+    dayfirst = _day_first(present)
     out: Dict[str, Optional[int]] = dict.fromkeys(texts)
-    for text in present:
-        stamp = parse_date(text, dayfirst)
-        if not pd.isna(stamp):
-            out[text] = (stamp.tz_convert(None) if stamp.tzinfo else stamp).value
+    out.update((t, _stamp(t, dayfirst)) for t in present)
     return out
 
 
 def _is_time(texts: List[str]) -> bool:
-    """More than half of the non-missing cells parse as a time."""
-    present = [t for t in texts if t not in NULL_TOKENS | AMBIGUOUS_NULLS]
-    # without a digit it is no date; spares parsing every name in a text column
+    """More than half of the non-missing cells hold a digit and parse as a time."""
+    present = [t for t in texts if t not in _ABSENT]
     dated = [t for t in present if any(ch.isdigit() for ch in t)]
-    if 2 * len(dated) <= len(present):
-        return False
-    stamps = _times(dated)
-    return 2 * sum(stamps[t] is not None for t in dated) > len(present)
+    spare = len(dated) - (len(present) // 2 + 1)  # failures that still leave a majority
+    dayfirst = _day_first(dated)
+    seen: Dict[str, Optional[int]] = {}
+    for text in dated:
+        if text not in seen:
+            seen[text] = _stamp(text, dayfirst)
+        if seen[text] is None:
+            spare -= 1
+            if spare < 0:
+                return False  # stops a column of IDs from being parsed to the end
+    return spare >= 0
 
 
 def repairs(data: pd.DataFrame, rule: Dict[str, Any], check: Dict[str, Any],

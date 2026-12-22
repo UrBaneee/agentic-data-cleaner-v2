@@ -300,12 +300,10 @@ def run_two_stage(
     enforcer = None
     if has_constraints(intent):
         block = validate_constraints(intent, list(read_raw(dataset_path).columns))
-        roles = {c.get("name"): c.get("role")
+        roles = {c["name"]: c.get("role")
                  for c in (intent.get("analysis") or {}).get("resolved_columns") or []
-                 if isinstance(c, dict)}
-        relevant = (intent.get("column_scope") or {}).get("columns") or []
-        enforcer = Enforcer(block, dataset_path, str(run_root_path / "constraints"),
-                            {c: roles[c] for c in relevant if c in roles})
+                 if isinstance(c, dict) and isinstance(c.get("name"), str)}
+        enforcer = Enforcer(block, dataset_path, str(run_root_path / "constraints"), roles)
         executor = PlanExecutor(mcp_client=mcp, enforcer=enforcer, row_tracker=row_tracker)
 
     # -------------------------
