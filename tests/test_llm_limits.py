@@ -98,3 +98,19 @@ def test_with_rule_fallback_the_reason_is_recorded(tmp_path, stub):
     assert plan["planner_mode_used"] == "rule"
     assert "finish_reason=length" in plan["planner_fallback_reason"]
     assert len(fake.requests) == 1
+
+
+@pytest.mark.parametrize("reply", [
+    'I will use {"method": "exact"} here.',
+    {"intent": {"dataset_path": "v0.csv", "detected_issues": []}},
+    {"steps": []},
+    {"steps": "none"},
+], ids=["small object", "no steps", "empty steps", "not a list"])
+def test_a_reply_without_steps_fails_validation(tmp_path, stub, monkeypatch, reply):
+    monkeypatch.setenv("CLEANER_NO_RULE_FALLBACK", "1")
+    fake = stub(reply, finish_reason="stop")
+    result = _clean(tmp_path)
+    assert (result["error_type"], result["reason"]) == ("planning_failed", "plan_validation")
+    assert "no steps" in result["message"]
+    assert len(fake.requests) == 3  # retried, as any invalid plan is
+    assert "cleaned_path" not in result
