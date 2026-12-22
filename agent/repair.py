@@ -7,6 +7,7 @@ decided from the imported input, so it does not depend on which other steps ran.
 """
 from __future__ import annotations
 
+import re
 from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
 from typing import Any, Dict, List, Optional, Sequence
 
@@ -19,8 +20,9 @@ from mcp_server.tools.normalize_dates import parse_date
 FACTORS = tuple(Decimal(f) for f in ("10", "100", "1000", "0.1", "0.01", "0.001"))
 MARGIN = Decimal("1.5")   # how far past the group's quantities a quantity is impossible
 WINDOW, BEFORE = 10, 5    # neighbouring rows looked at for a swept change
-SWEPT = 3                 # same-factor candidates that, at half a window, stop repairs
+SWEPT = 3                 # candidates off the same way that, at half a window, stop repairs
 _ABSENT = NULL_TOKENS | AMBIGUOUS_NULLS
+_DAY_FIRST = re.compile(r"^\s*(\d{1,2})\s*[/\-.\s]")
 
 
 def places(text: str) -> int:
@@ -32,9 +34,14 @@ def _dec(value: float) -> Decimal:
     return Decimal(repr(float(value)))
 
 
-def _stamp(text: str) -> Optional[int]:
+def _day_first(texts: List[str]) -> bool:
+    """Day first when any value cannot be read month first."""
+    return any(int(m.group(1)) > 12 for m in map(_DAY_FIRST.match, texts) if m)
+
+
+def _stamp(text: str, dayfirst: bool) -> Optional[int]:
     """One cell's time as a sortable number, None where it does not parse."""
-    stamp = parse_date(text, False)  # as normalize_dates does with no parameters
+    stamp = parse_date(text, dayfirst)
     if pd.isna(stamp):
         return None
     return (stamp.tz_convert(None) if stamp.tzinfo else stamp).value
@@ -42,8 +49,9 @@ def _stamp(text: str) -> Optional[int]:
 
 def _times(texts: List[str]) -> Dict[str, Optional[int]]:
     present = [t for t in dict.fromkeys(texts) if t not in _ABSENT]
+    dayfirst = _day_first(present)
     out: Dict[str, Optional[int]] = dict.fromkeys(texts)
-    out.update((t, _stamp(t)) for t in present)
+    out.update((t, _stamp(t, dayfirst)) for t in present)
     return out
 
 
@@ -52,10 +60,11 @@ def _is_time(texts: List[str]) -> bool:
     present = [t for t in texts if t not in _ABSENT]
     dated = [t for t in present if any(ch.isdigit() for ch in t)]
     spare = len(dated) - (len(present) // 2 + 1)  # failures that still leave a majority
+    dayfirst = _day_first(dated)
     seen: Dict[str, Optional[int]] = {}
     for text in dated:
         if text not in seen:
-            seen[text] = _stamp(text)
+            seen[text] = _stamp(text, dayfirst)
         if seen[text] is None:
             spare -= 1
             if spare < 0:
@@ -69,7 +78,8 @@ def repairs(data: pd.DataFrame, rule: Dict[str, Any], check: Dict[str, Any],
     """{input row: repaired amount text} for one checked, unambiguous rule.
 
     `dimensions` and `times` are the columns the intent gave those roles. Other
-    non-numeric columns that read as dates are taken as times too.
+    non-numeric columns are looked at too, so that the protection against swept
+    changes does not rest on what the caller listed.
     """
     amount_text = data[rule["amount_column"]].tolist()
     quantity_text = data[rule["quantity_column"]].tolist()
@@ -102,6 +112,8 @@ def repairs(data: pd.DataFrame, rule: Dict[str, Any], check: Dict[str, Any],
     text_columns = [c for c in data.columns if c not in numeric]
     times = list(dict.fromkeys(
         [*times, *(c for c in text_columns if c not in times and _is_time(data[c].tolist()))]))
+    dimensions = list(dict.fromkeys(
+        [*dimensions, *(c for c in text_columns if c not in times)]))
     stamps = {}
     for column in times:
         of = _times(data[column].tolist())
@@ -137,18 +149,26 @@ def repairs(data: pd.DataFrame, rule: Dict[str, Any], check: Dict[str, Any],
         qmin, qmax = _dec(quantity[support].min()), _dec(quantity[support].max())
         amin, amax = float(amount[support].min()), float(amount[support].max())
 
+        local: Dict[tuple, List[int]] = {}  # (column, value) -> rows of this group
+        for column in dimensions:
+            for i in members:
+                if cells[column][i] != "":
+                    local.setdefault((column, cells[column][i]), []).append(i)
+
         def swept(row: int) -> bool:
             slices = [(("group", key), members)]
             for column in dimensions:
                 value = (column, cells[column][row])
                 if value[1] != "":
+                    slices.append((("in", key, value), local[value]))
                     slices.append((("all", value), everywhere[value]))
+            up = factor[row] > 1
             for name, rows in slices:
                 if len(rows) < SWEPT:
                     continue
                 for time in times or [None]:
                     near = window(name, rows, time, row)
-                    count = sum(factor.get(i) == factor[row] for i in near)
+                    count = sum(i in factor and (factor[i] > 1) == up for i in near)
                     if count >= SWEPT and 2 * count >= len(near):
                         return True
             return False
