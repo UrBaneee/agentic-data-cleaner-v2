@@ -10,6 +10,20 @@ from typing import Any, Dict, Optional
 from agent.call_context import CURRENT, BudgetExhausted
 
 
+MAX_TOKENS_ENV = "CLEANER_LLM_MAX_TOKENS"
+DEFAULT_MAX_TOKENS = 4096
+
+
+def configured_max_tokens() -> int:
+    """The reply limit; a value that is not a positive integer is an error."""
+    text = os.getenv(MAX_TOKENS_ENV, "").strip()
+    if not text:
+        return DEFAULT_MAX_TOKENS
+    if not (text.isascii() and text.isdigit() and int(text) > 0):
+        raise ValueError(f"{MAX_TOKENS_ENV} must be a positive integer, got {text!r}")
+    return int(text)
+
+
 class LLMProvider:
     """
     Thin wrapper around litellm.completion() for multi-provider LLM support.
@@ -19,6 +33,8 @@ class LLMProvider:
         LLM_MODEL           - model identifier (default: claude-sonnet-4-20250514)
         ANTHROPIC_API_KEY   - for Claude models
         OPENAI_API_KEY      - for GPT models
+        CLEANER_LLM_MAX_TOKENS - reply limit (default: 4096); reasoning
+                              tokens count toward it with some models
     """
 
     def __init__(
@@ -26,11 +42,11 @@ class LLMProvider:
         model: Optional[str] = None,
         api_key: Optional[str] = None,
         temperature: float = 0.0,
-        max_tokens: int = 4096,
+        max_tokens: Optional[int] = None,
     ):
         self.model = model or os.getenv("LLM_MODEL", "claude-sonnet-4-20250514")
         self.temperature = temperature
-        self.max_tokens = max_tokens
+        self.max_tokens = configured_max_tokens() if max_tokens is None else max_tokens
 
         # Set API key in environment if provided explicitly
         if api_key:

@@ -102,6 +102,7 @@ Copy `.env.example` to `.env` and set:
 |---|---|---|
 | `PLANNER_MODE` | `rule` | `rule` for deterministic planner, `llm` for LLM-driven |
 | `LLM_MODEL` | `claude-sonnet-4-20250514` | Any model supported by litellm (Claude, GPT-4o, Ollama) |
+| `CLEANER_LLM_MAX_TOKENS` | `4096` | Reply limit of the LLM planner; a reply cut off at it fails planning |
 | `ANTHROPIC_API_KEY` | — | Required when `PLANNER_MODE=llm` and using Anthropic models |
 
 > **Update:** for an OpenAI model such as `gpt-4o`, set `OPENAI_API_KEY` instead (it is
