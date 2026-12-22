@@ -1,5 +1,6 @@
-"""Enforce the permissions of constraint contract "1" (K6, K7) and run the
-unit-price check (K8). The check only flags; repairing belongs to C5.
+"""Enforce the permissions of a constraints block (K6, K7), run the unit-price
+check (K8) and fill blank amounts from a checked rule (K9). A broken rule never
+changes a value; repairing belongs to C5.
 
 Steps are narrowed before they run, every new version is compared with the one
 before it, and the final output is compared with the imported input.
@@ -8,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -15,7 +17,8 @@ import numpy as np
 import pandas as pd
 
 from agent.contracts.constraints import CONSTRAINT_CONTRACT_VERSION
-from mcp_server.tools._utils import numeric_values, read_raw, typed_view, write_json
+from mcp_server.tools._utils import (
+    AMBIGUOUS_NULLS, NULL_TOKENS, numeric_values, read_raw, typed_view, write_json)
 from mcp_server.tools.clean_strings import default_columns
 from mcp_server.tools.normalize_schema import _to_snake
 
@@ -25,10 +28,32 @@ NOT_WRITABLE = "column_not_writable"
 NO_REMOVAL = "row_removal_not_allowed"
 NO_SCHEMA = "schema_change_not_allowed"
 NO_OUTLIER_CHANGE = "outlier_change_not_allowed"
+NO_NUMERIC_FILL = "numeric_fill_not_allowed"
+
+# cells of a numeric column that count as "no value"
+_ABSENT = NULL_TOKENS | AMBIGUOUS_NULLS
 
 
 class PermissionViolation(RuntimeError):
     error_type = "permission_violation"
+
+
+def _numeric_columns(raw: pd.DataFrame) -> List[str]:
+    view = typed_view(raw)
+    return [c for c in raw.columns if numeric_values(view[c]) is not None]
+
+
+def _decimals(texts: pd.Series) -> int:
+    """Most decimal places among the numbers a column already holds."""
+    most = 0
+    for text in texts[~texts.isin(_ABSENT)].unique():
+        try:
+            exponent = Decimal(text.strip()).as_tuple().exponent
+        except InvalidOperation:
+            continue
+        if isinstance(exponent, int):
+            most = max(most, min(-exponent, 12))
+    return most
 
 
 def _rows(frame: pd.DataFrame) -> List[tuple]:
@@ -48,6 +73,12 @@ class Enforcer:
         self.positions = list(range(len(self.input)))  # current row -> input row
         self.names = {c: c for c in self.input.columns}  # input name -> current name
         self.blocked: List[Dict[str, Any]] = []
+        self._checks: Dict[str, Dict[str, Any]] = {}  # rule_id -> K8 result
+        # by input column name: cells filled, {input row: (text before, text)}
+        self.filled: Dict[str, Dict[int, tuple]] = {}
+        self._pending: Dict[str, Dict[int, tuple]] = {}
+        self._fill_considered: set = set()  # columns a handle_missing step looked at
+        self._output: Optional[pd.DataFrame] = None
 
     def _writable(self) -> set:
         return {self.names[c] for c in self.write if c in self.names}
@@ -60,6 +91,7 @@ class Enforcer:
     def narrow(self, step_id: str, tool: str, params: Dict[str, Any],
                path: str) -> Optional[Dict[str, Any]]:
         """The params to run with, or None when the whole step is not permitted."""
+        self._pending = {}
 
         def skip(reason, columns=()):
             self._record(step_id, tool, "step_skipped", reason, columns)
@@ -97,6 +129,13 @@ class Enforcer:
                 if not exact_all:
                     return skip(NO_REMOVAL)
                 out["raw_text_compare"] = True
+            # an estimate must not make two records look alike (K6)
+            restore = {
+                self.names[column]: {str(i): cells[row][0]
+                                     for i, row in enumerate(self.positions) if row in cells}
+                for column, cells in self.filled.items()}
+            if any(restore.values()):
+                out["compare_as"] = restore
             return out
 
         if tool == "handle_outliers":
@@ -120,10 +159,26 @@ class Enforcer:
                 if c not in skipped and (view[c] if values is None else values).isna().any():
                     missing.append(c)
             denied = [c for c in missing if c not in writable]
-            if missing and len(denied) == len(missing) or not writable:
-                return skip(NOT_WRITABLE, denied)
+            # No statistical fill of a numeric column (K6): blanks stay, unless
+            # a checked unit-price rule gives the value (K9).
+            numeric = _numeric_columns(raw)
+            held = [c for c in numeric
+                    if c in writable and c not in skipped and view[c].isna().any()]
+            categorical = [c for c in missing if c in writable and c not in numeric]
+            fills = self._plan_fills(raw, skipped, float(params.get("null_threshold", 1.0)))
+            if not categorical and not fills:
+                if held:
+                    if denied:
+                        self._record(step_id, tool, "step_skipped", NOT_WRITABLE, denied)
+                    return skip(NO_NUMERIC_FILL, held)
+                if missing and len(denied) == len(missing) or not writable:
+                    return skip(NOT_WRITABLE, denied)
             excluded(denied)
-            out["skip_columns"] = sorted(skipped | {c for c in columns if c not in writable})
+            excluded(held, NO_NUMERIC_FILL)
+            out["skip_columns"] = sorted(
+                skipped | set(numeric) | {c for c in columns if c not in writable})
+            if fills:
+                out["rule_fills"] = fills
             return out
 
         if tool in ("coerce_types", "normalize_dates"):
@@ -214,6 +269,10 @@ class Enforcer:
             self.positions = [self.positions[i] for i in kept]
 
         self.names = {k: rename.get(v, v) for k, v in self.names.items()}
+        if tool == "handle_missing":
+            for column, cells in self._pending.items():
+                self.filled.setdefault(column, {}).update(cells)
+            self._pending = {}
 
     def verify_output(self, output_path: str) -> None:
         """K6 on the whole call: final output against the imported input."""
@@ -230,51 +289,158 @@ class Enforcer:
             source = self.input[column].to_numpy()[self.positions]
             if not np.array_equal(source, output[self.names[column]].to_numpy()):
                 raise PermissionViolation(f"values changed in non-writable column {column!r}")
+        self._verify_fills(output)
+        self._output = output
+
+    def _verify_fills(self, output: pd.DataFrame) -> None:
+        """A numeric blank of the input has a value now only if a rule put it there."""
+        where = {row: i for i, row in enumerate(self.positions)}
+        for column, cells in self.filled.items():  # forget fills that were rolled back
+            values = output[self.names[column]].to_numpy()
+            self.filled[column] = {
+                row: cell for row, cell in cells.items()
+                if row not in where or values[where[row]] == cell[1]}
+        for column in _numeric_columns(self.input):
+            was_blank = self.input[column].isin(_ABSENT).to_numpy()[self.positions]
+            now_set = ~output[self.names[column]].isin(_ABSENT).to_numpy()
+            values = output[self.names[column]].to_numpy()
+            cells = self.filled.get(column, {})
+            for i in np.flatnonzero(was_blank & now_set):
+                cell = cells.get(self.positions[i])
+                if cell is None or cell[1] != values[i]:
+                    raise PermissionViolation(f"numeric blank filled in {column!r}")
 
     # ------------------------------------------------------- unit-price rules
     def check_rules(self) -> List[Dict[str, Any]]:
-        return [self._check_rule(rule) for rule in self.rules]
+        return [self._report_rule(rule) for rule in self.rules]
 
-    def _check_rule(self, rule: Dict[str, Any]) -> Dict[str, Any]:
+    def _check(self, rule: Dict[str, Any]) -> Dict[str, Any]:
+        """K8 on the imported input, and for each blank amount the value K9
+        would put there or why there is none."""
+        if rule["rule_id"] in self._checks:
+            return self._checks[rule["rule_id"]]
         data = self.input
         amount = pd.to_numeric(data[rule["amount_column"]], errors="coerce")
         quantity = pd.to_numeric(data[rule["quantity_column"]], errors="coerce")
-        usable = np.isfinite(amount) & np.isfinite(quantity) & (quantity > 0)
+        sized = np.isfinite(quantity) & (quantity > 0)
+        grouped = pd.Series(True, index=data.index)
         for column in rule["group_by"]:
-            usable &= data[column] != ""
+            grouped &= data[column] != ""
+        usable = np.isfinite(amount) & sized & grouped
+        keys = pd.Series(
+            list(zip(*[data[c] for c in rule["group_by"]])) if rule["group_by"]
+            else [()] * len(data), index=data.index)
         price = (amount[usable] / quantity[usable]).abs()
-        if rule["group_by"]:
-            groups = price.groupby([data.loc[usable, c] for c in rule["group_by"]])
-            median, size = groups.transform("median"), groups.transform("size")
-        else:
-            median = pd.Series(price.median(), index=price.index)
-            size = pd.Series(len(price), index=price.index)
-        checkable = (size >= rule["min_group_rows"]) & (median != 0)
-        price, median = price[checkable], median[checkable]
+        groups: Dict[tuple, tuple] = {}  # key -> (median, rows, any negative amount)
+        for key, rows in price.groupby(keys[usable], sort=False).groups.items():
+            groups[key] = (float(price[rows].median()), len(rows), bool((amount[rows] < 0).any()))
+        usable_groups = {k: v for k, v in groups.items()
+                         if v[1] >= rule["min_group_rows"] and v[0] != 0}
+        median = keys[usable].map({k: v[0] for k, v in usable_groups.items()}).dropna()
+        price = price[median.index]
         consistent = (price / median - 1).abs() <= rule["relative_tolerance"]
         checked = int(len(price))
         status = ("checked" if checked and consistent.mean() >= rule["min_consistent_share"]
                   else "unverifiable")
 
+        column = rule["amount_column"]
+        ambiguous = sum(r["amount_column"] == column for r in self.rules) > 1
+        decimals = _decimals(data[column])
+        blanks: Dict[int, tuple] = {}  # input row -> (value text, reference) or (None, reason)
+        for row in np.flatnonzero(data[column].isin(_ABSENT).to_numpy()):
+            row = int(row)
+            group = usable_groups.get(keys[row]) if grouped[row] else None
+            if ambiguous:
+                blanks[row] = (None, "ambiguous_rule")
+            elif not sized[row]:
+                blanks[row] = (None, "no_quantity")
+            elif group is None:
+                blanks[row] = (None, "group_unavailable")
+            elif group[2]:
+                blanks[row] = (None, "negative_in_group")
+            else:
+                blanks[row] = (f"{quantity[row] * group[0]:.{decimals}f}", group[0])
+
+        self._checks[rule["rule_id"]] = {
+            "status": status, "checked": checked, "price": price, "median": median,
+            "flagged": price.index[~consistent], "blanks": blanks}
+        return self._checks[rule["rule_id"]]
+
+    def _plan_fills(self, raw: pd.DataFrame, skipped: set,
+                    null_threshold: float) -> Dict[str, Dict[str, str]]:
+        """{current column: {current row: text}} for this handle_missing step."""
+        fills: Dict[str, Dict[str, str]] = {}
+        for rule in self.rules:
+            column = rule["amount_column"]
+            current = self.names.get(column)
+            if column not in self.write or current not in raw.columns or current in skipped:
+                continue
+            absent = raw[current].isin(_ABSENT).to_numpy()
+            if not absent.any() or absent.mean() > null_threshold:
+                continue
+            self._fill_considered.add(column)
+            check = self._check(rule)
+            if check["status"] != "checked":
+                continue
+            cells = {}
+            for i in np.flatnonzero(absent):
+                value = check["blanks"].get(self.positions[i], (None, None))[0]
+                if value is not None:
+                    cells[str(int(i))] = value
+                    self._pending.setdefault(column, {})[self.positions[i]] = (
+                        raw[current].iat[i], value)
+            if cells:
+                fills[current] = cells
+        return fills
+
+    def _report_rule(self, rule: Dict[str, Any]) -> Dict[str, Any]:
+        check = self._check(rule)
+        status, column = check["status"], rule["amount_column"]
+        writable = column in self.write
+
         if status != "checked":
             why = "rule_unverifiable"
-        elif rule["amount_column"] not in self.write:
+        elif not writable:
             why = "column_not_writable"
         else:
             why = "repair_not_implemented"
-        flags = [{"row": int(i), "observed_unit_price": float(price[i]),
-                  "reference_unit_price": float(median[i]), "repaired": False,
+        flags = [{"row": int(i), "observed_unit_price": float(check["price"][i]),
+                  "reference_unit_price": float(check["median"][i]), "repaired": False,
                   "not_repaired_reason": why}
-                 for i in price.index[~consistent]]
+                 for i in check["flagged"]]
+
+        cells = self.filled.get(column, {})
+        fills, unfilled = [], []
+        for row, (value, detail) in check["blanks"].items():
+            if status != "checked":
+                unfilled.append({"row": row, "reason": "rule_unverifiable"})
+            elif not writable:
+                unfilled.append({"row": row, "reason": "column_not_writable"})
+            elif row in cells:
+                fills.append({"row": row, "filled_value": float(cells[row][1]),
+                              "reference_unit_price": detail})
+            elif column not in self._fill_considered or value is not None:
+                unfilled.append({"row": row, "reason": "step_not_run"})
+            else:
+                unfilled.append({"row": row, "reason": detail})
+
         rule_id = rule["rule_id"]
         stem = rule_id if _SAFE_NAME.match(rule_id) else (
             "rule_" + hashlib.sha256(rule_id.encode("utf-8")).hexdigest()[:16])
         self.out_dir.mkdir(parents=True, exist_ok=True)
         flags_path = (self.out_dir / f"{stem}.flags.json").resolve()
-        write_json({"rule_id": rule_id, "status": status, "flags": flags}, flags_path)
-        return {"rule_id": rule_id, "status": status, "rows_checked": checked,
-                "rows_unchecked": int(len(data) - checked), "rows_flagged": len(flags),
-                "rows_repaired": 0, "flags_path": str(flags_path)}
+        write_json({"rule_id": rule_id, "status": status, "flags": flags,
+                    "fills": fills, "unfilled": unfilled}, flags_path)
+
+        output = self.input if self._output is None else self._output
+        current = column if self._output is None else self.names[column]
+        survivors = set(self.positions)
+        return {"rule_id": rule_id, "status": status, "rows_checked": check["checked"],
+                "rows_unchecked": int(len(self.input) - check["checked"]),
+                "rows_flagged": len(flags), "rows_repaired": 0,
+                "rows_filled": sum(entry["row"] in survivors for entry in fills),
+                "rows_blank": int(output[current].isin(_ABSENT).sum()),
+                "flags_path": str(flags_path)}
 
     def report(self) -> Dict[str, Any]:
         return {

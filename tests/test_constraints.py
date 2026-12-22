@@ -122,7 +122,7 @@ def test_only_writable_cells_change_and_the_rule_flags(tmp_path, csv):
     assert list(after.columns) == list(before.columns)
     for column in ("Product", "units", "note"):
         assert after[column].tolist() == before[column].tolist()
-    assert after["revenue"].iloc[4] != ""          # filled: writable
+    assert after["revenue"].iloc[4] == ""          # no usable group: stays blank
     assert after["revenue"].iloc[2] == "300"       # outliers are never clipped
 
     echo = result["constraint_enforcement"]
@@ -130,7 +130,8 @@ def test_only_writable_cells_change_and_the_rule_flags(tmp_path, csv):
     assert echo["permissions"] == intent["constraints"]["permissions"]
     assert [(b["mcp_tool"], b["effect"], b["reason"]) for b in echo["blocked"]] == [
         ("clean_strings", "columns_excluded", "column_not_writable"),
-        ("handle_missing", "columns_excluded", "column_not_writable"),
+        ("handle_missing", "step_skipped", "column_not_writable"),
+        ("handle_missing", "step_skipped", "numeric_fill_not_allowed"),
         ("handle_outliers", "step_skipped", "outlier_change_not_allowed")]
     rule = echo["rule_results"][0]
     assert (rule["status"], rule["rows_flagged"], rule["rows_repaired"]) == ("checked", 1, 0)
@@ -140,7 +141,7 @@ def test_only_writable_cells_change_and_the_rule_flags(tmp_path, csv):
 
 
 def test_blocked_step_does_not_hold_back_later_ones_but_the_gate_does(tmp_path, csv):
-    result = _clean(tmp_path, csv, _intent(), [
+    result = _clean(tmp_path, csv, _intent(write=["revenue", "note"]), [
         _step(1, "normalize_schema"),                                  # rename: not permitted
         _step(2, "handle_missing", depends_on=["s1"]),                 # still runs
         _step(3, "coerce_types", depends_on=["s2"], confidence=0.1),   # gate
@@ -277,12 +278,12 @@ def test_later_steps_referring_to_a_version_never_made_run_on_the_current_one(tm
 
 def test_skip_columns_in_new_names_still_protect_after_a_blocked_rename(tmp_path):
     path = tmp_path / "in.csv"
-    path.write_text("Order Id,Amt\n1,1\n,2\n3,\n")
-    intent = _intent(write=["Order Id", "Amt"], relevant=["Order Id", "Amt"], rules=[])
+    path.write_text("Order Id,City\nx,a\n,a\ny,\n")
+    intent = _intent(write=["Order Id", "City"], relevant=["Order Id", "City"], rules=[])
     result = _clean(tmp_path, str(path), intent,
                     [_step(1, "handle_missing", {"skip_columns": ["order_id"]})])
     after = read_raw(result["cleaned_path"])
-    assert after["Order Id"].tolist() == ["1", "", "3"] and after["Amt"].iloc[2] != ""
+    assert after["Order Id"].tolist() == ["x", "", "y"] and after["City"].iloc[2] == "a"
 
 
 def test_per_column_passes_alone_do_not_widen_to_all_columns(tmp_path):

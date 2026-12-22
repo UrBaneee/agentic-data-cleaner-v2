@@ -268,6 +268,12 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
             decimals = has_decimals(raw[col])
             raw.loc[filled, col] = [cell_text(v, decimals) for v in df.loc[filled, col]]
 
+    # Values worked out from a unit-price rule (constraints only): blank cells
+    # named by the executor.
+    for col, cells in params.get("rule_fills", {}).items():
+        for row, text in cells.items():
+            raw.at[int(row), col] = text
+
     out_path = version_path(d, dataset_path, "handle_missing", params)
     output_dataset_path = write_csv(raw, out_path)
 

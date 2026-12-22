@@ -163,7 +163,15 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
     validate_params("deduplicate", params)
     d = ensure_dirs(run_dir)
     raw = read_raw(dataset_path)
-    df = typed_view(raw)  # rows are compared by value, written as original text
+    # `compare_as` (set by the executor) gives filled cells their earlier text
+    # for comparing; the output keeps the filled value.
+    compare = raw
+    if params.get("compare_as"):
+        compare = raw.copy()
+        for col, cells in params["compare_as"].items():
+            for row, text in cells.items():
+                compare.at[int(row), col] = text
+    df = typed_view(compare)  # rows are compared by value, written as original text
 
     method = params.get("method", "exact")
     groups = None  # per row: the group of rows treated as the same record
@@ -200,7 +208,7 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
         subset = params.get("subset")
         if params.get("raw_text_compare"):
             # only rows whose text is identical in every cell (K6)
-            df2 = df.loc[~raw.duplicated(keep="first")]
+            df2 = df.loc[~compare.duplicated(keep="first")]
         elif subset:
             df2 = df.drop_duplicates(subset=subset, keep="first")
         else:
@@ -240,7 +248,7 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
         kept = [int(i) for i in df2.index]
         if groups is None:
             subset = params.get("subset")
-            frame = raw if params.get("raw_text_compare") else df
+            frame = compare if params.get("raw_text_compare") else df
             groups = _duplicate_of(frame, subset, kept)
             match = "subset" if subset and not params.get("raw_text_compare") else "exact"
         result["row_alignment"] = {"kept": kept, "reason": "duplicate",

@@ -80,7 +80,8 @@ PARAM_CONTRACTS: Dict[str, Dict[str, Dict[str, Any]]] = {
 _INJECTED = ("version_label", "run_dir",)
 _ANNOTATIONS = {"handle_missing": ("intent",), "handle_outliers": ("intent",)}
 # Set by the executor only; a plan that carries one is rejected.
-_EXECUTOR_ONLY = {"deduplicate": ("raw_text_compare",)}
+_EXECUTOR_ONLY = {"deduplicate": ("raw_text_compare", "compare_as"),
+                  "handle_missing": ("rule_fills",)}
 
 
 class ParamContractError(ValueError):
