@@ -1,4 +1,4 @@
-"""Constraint contract "2" (appendix JJ.3, K1-K13)."""
+"""Constraint contract "2" (appendix OO.1, K1-K13)."""
 import asyncio
 import copy
 import json

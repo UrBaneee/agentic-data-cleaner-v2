@@ -12,6 +12,23 @@ from agent.call_context import CURRENT, BudgetExhausted, ReplyTruncated
 
 MAX_TOKENS_ENV = "CLEANER_LLM_MAX_TOKENS"
 DEFAULT_MAX_TOKENS = 4096
+TEMPERATURE_ENV = "CLEANER_LLM_TEMPERATURE"
+REASONING_EFFORT_ENV = "CLEANER_LLM_REASONING_EFFORT"
+
+
+def configured_temperature(default: float) -> Optional[float]:
+    """The temperature to send, None to send none (some models refuse it)."""
+    text = os.getenv(TEMPERATURE_ENV, "").strip()
+    if not text:
+        return default
+    if text != "none":
+        raise ValueError(f"{TEMPERATURE_ENV} may only be unset or 'none', got {text!r}")
+    return None
+
+
+def configured_reasoning_effort() -> Optional[str]:
+    """For OpenAI-compatible services that take `reasoning_effort` in the body."""
+    return os.getenv(REASONING_EFFORT_ENV, "").strip() or None
 
 
 def configured_max_tokens() -> int:
@@ -35,6 +52,9 @@ class LLMProvider:
         OPENAI_API_KEY      - for GPT models
         CLEANER_LLM_MAX_TOKENS - reply limit (default: 4096); reasoning
                               tokens count toward it with some models
+        CLEANER_LLM_TEMPERATURE - "none" sends no temperature
+        CLEANER_LLM_REASONING_EFFORT - sent as reasoning_effort in the body
+                              (OpenAI-compatible services); unset sends none
     """
 
     def __init__(
@@ -45,7 +65,8 @@ class LLMProvider:
         max_tokens: Optional[int] = None,
     ):
         self.model = model or os.getenv("LLM_MODEL", "claude-sonnet-4-20250514")
-        self.temperature = temperature
+        self.temperature = configured_temperature(temperature)
+        self.reasoning_effort = configured_reasoning_effort()
         self.max_tokens = configured_max_tokens() if max_tokens is None else max_tokens
 
         # Set API key in environment if provided explicitly
@@ -72,6 +93,12 @@ class LLMProvider:
                 limits["timeout"] = remaining
             context.usage.calls += 1
 
+        options: Dict[str, Any] = {}
+        if self.temperature is not None:
+            options["temperature"] = self.temperature
+        if self.reasoning_effort:
+            options["extra_body"] = {"reasoning_effort": self.reasoning_effort}
+
         response = litellm.completion(
             **limits,
             model=self.model,
@@ -79,7 +106,7 @@ class LLMProvider:
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
-            temperature=self.temperature,
+            **options,
             max_tokens=self.max_tokens,
         )
         if context is not None:

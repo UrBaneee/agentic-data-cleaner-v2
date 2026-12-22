@@ -73,7 +73,9 @@ def planner_config_fingerprint() -> str:
     from agent.skill_registry import SkillRegistry
 
     planner = LLMPlanner(SkillRegistry.load_default())
+    effort = planner.llm.reasoning_effort
     return canonical_sha256({
+        **({"reasoning_effort": effort} if effort else {}),
         "system_prompt": planner._build_system_prompt(),
         "user_prompt_template": planner.user_prompt_template(),
         "short_prompt": planner.short_prompt_texts(),
