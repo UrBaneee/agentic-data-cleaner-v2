@@ -221,9 +221,9 @@ class LLMPlanner:
 
                 raw_plan = self.llm.generate_json(system_prompt, retry_prompt)
                 answered = True
-                # a plan with nothing to do would still pass the contract
-                if not (isinstance(raw_plan, dict) and isinstance(raw_plan.get("steps"), list)
-                        and raw_plan["steps"]):
+                # An empty list is a plan with nothing to do; no list at all is
+                # not a plan, and would otherwise be filled in as an empty one.
+                if not (isinstance(raw_plan, dict) and isinstance(raw_plan.get("steps"), list)):
                     raise ValueError("the reply has no steps")
 
                 plan = self._postprocess_plan(

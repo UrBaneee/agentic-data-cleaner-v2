@@ -103,9 +103,9 @@ def test_with_rule_fallback_the_reason_is_recorded(tmp_path, stub):
 @pytest.mark.parametrize("reply", [
     'I will use {"method": "exact"} here.',
     {"intent": {"dataset_path": "v0.csv", "detected_issues": []}},
-    {"steps": []},
     {"steps": "none"},
-], ids=["small object", "no steps", "empty steps", "not a list"])
+    {"steps": None},
+], ids=["small object", "no steps", "not a list", "null"])
 def test_a_reply_without_steps_fails_validation(tmp_path, stub, monkeypatch, reply):
     monkeypatch.setenv("CLEANER_NO_RULE_FALLBACK", "1")
     fake = stub(reply, finish_reason="stop")
@@ -114,3 +114,13 @@ def test_a_reply_without_steps_fails_validation(tmp_path, stub, monkeypatch, rep
     assert "no steps" in result["message"]
     assert len(fake.requests) == 3  # retried, as any invalid plan is
     assert "cleaned_path" not in result
+
+
+def test_an_empty_list_of_steps_is_a_plan(tmp_path, stub, monkeypatch):
+    monkeypatch.setenv("CLEANER_NO_RULE_FALLBACK", "1")
+    fake = stub({"intent": {"dataset_path": "v0.csv", "detected_issues": []}, "steps": []},
+                finish_reason="stop")
+    result = _clean(tmp_path)
+    assert result["execution_plan"]["planner_mode_used"] == "llm", result
+    assert result["execution_plan"]["steps"] == [] and result["semantic_no_change"] is True
+    assert len(fake.requests) == 1
