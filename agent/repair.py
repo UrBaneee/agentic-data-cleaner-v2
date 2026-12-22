@@ -186,9 +186,10 @@ def repairs(data: pd.DataFrame, rule: Dict[str, Any], check: Dict[str, Any],
     found: Dict[int, str] = {}
     for key, members in groups.items():
         wanted = [i for i in members if i in factor]
-        if not wanted or check["groups"][key][2]:  # a negative amount in the group
+        if not wanted:
             continue
-        support = [i for i in members if i not in flagged]
+        # refunds say nothing about what a positive amount can be
+        support = [i for i in members if i not in flagged and amount[i] > 0]
         if len(support) < rule["min_group_rows"]:
             continue
         qmin, qmax = _dec(quantity[support].min()), _dec(quantity[support].max())

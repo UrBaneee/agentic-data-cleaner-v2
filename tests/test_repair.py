@@ -211,13 +211,14 @@ def test_a_swept_change_is_left_even_where_each_row_alone_would_qualify(tmp_path
     assert set(_repairs(tmp_path, alone, SHOP)[0]) == set(rows[:1])
 
 
-def test_small_groups_and_groups_with_refunds_are_left(tmp_path):
+def test_small_groups_and_refund_rows_are_left(tmp_path):
     clean = stall()
     dirty = clean.copy()
-    main, tiny, refunds = 3, 62, 70
-    _scale(dirty, [main, tiny, refunds], "total", 10)
+    main, tiny, sale, refund = 3, 62, 70, 65  # the last two share the refunds group
+    assert clean.at[refund, "total"].startswith("-")
+    _scale(dirty, [main, tiny, sale, refund], "total", 10)
     found, _ = _repairs(tmp_path, dirty, STALL)
-    assert found == {main: clean.at[main, "total"]}
+    assert found == {main: clean.at[main, "total"], sale: clean.at[sale, "total"]}
 
 
 def test_a_factor_that_is_no_power_of_ten_is_only_flagged(tmp_path):
@@ -436,3 +437,15 @@ def test_an_unrounded_small_amount_is_restored_and_a_rounded_one_is_not(
 def test_floating_point_noise_in_a_cell_is_not_a_digit(tmp_path):
     found, _ = _repairs(tmp_path, _listed([("8", "319.99999999999997")]), STALL)
     assert found == {30: "32.00"}
+
+
+def test_refunds_in_a_group_do_not_stop_its_repairs(tmp_path):
+    frame = shop()
+    refunds = _pick(frame, .05, 31)
+    for row in refunds:
+        frame.at[row, "revenue"] = "-" + frame.at[row, "revenue"]
+    dirty, hit = frame.copy(), [r for r in _pick(frame, .02, 32) if r not in refunds]
+    _scale(dirty, hit, "revenue", 10)
+    found, _ = _repairs(tmp_path, dirty, SHOP)
+    assert _wrong(found, frame, "revenue") == [] and set(found) <= set(hit)
+    assert len(found) > .9 * len(hit)
