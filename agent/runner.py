@@ -303,7 +303,8 @@ def run_two_stage(
         roles = {c["name"]: c.get("role")
                  for c in (intent.get("analysis") or {}).get("resolved_columns") or []
                  if isinstance(c, dict) and isinstance(c.get("name"), str)}
-        enforcer = Enforcer(block, dataset_path, str(run_root_path / "constraints"), roles)
+        enforcer = Enforcer(block, dataset_path, str(run_root_path / "constraints"), roles,
+                            intent.get("glossary"))
         executor = PlanExecutor(mcp_client=mcp, enforcer=enforcer, row_tracker=row_tracker)
 
     # -------------------------

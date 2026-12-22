@@ -18,6 +18,7 @@ import pandas as pd
 
 from agent.contracts.constraints import CONSTRAINT_CONTRACT_VERSION
 from agent.repair import repairs
+from agent.rule_reading import amounts, blank, declared_values, labels, open_cells, rewritten
 from mcp_server.tools._utils import (
     AMBIGUOUS_NULLS, NULL_TOKENS, numeric_values, read_raw, typed_view, write_json)
 from mcp_server.tools.clean_strings import default_columns
@@ -70,7 +71,7 @@ def _rows(frame: pd.DataFrame) -> List[tuple]:
 
 class Enforcer:
     def __init__(self, constraints: Dict[str, Any], input_path: str, out_dir: str,
-                 roles: Optional[Dict[str, str]] = None):
+                 roles: Optional[Dict[str, str]] = None, glossary: Any = None):
         permissions = constraints["permissions"]
         self.permissions = permissions
         self.rules = constraints["unit_price_rules"]
@@ -79,6 +80,12 @@ class Enforcer:
         self.schema_change = permissions["schema_change"]
         self.out_dir = Path(out_dir)
         self.input = read_raw(input_path)
+        # what the unit-price rules read; self.input stays the text (K6)
+        self.values = self.input.copy()
+        for column in {r[k] for r in self.rules for k in ("amount_column", "quantity_column")}:
+            self.values[column] = amounts(self.input[column])
+        self._declared = declared_values(glossary)
+        self._labels: Dict[str, pd.Series] = {}
         self.positions = list(range(len(self.input)))  # current row -> input row
         self.names = {c: c for c in self.input.columns}  # input name -> current name
         self.blocked: List[Dict[str, Any]] = []
@@ -349,14 +356,36 @@ class Enforcer:
                 row: cell for row, cell in cells.items()
                 if row not in where or values[where[row]] == cell[1]}
         for column in _numeric_columns(self.input):
-            was_blank = self.input[column].isin(_ABSENT).to_numpy()[self.positions]
-            now_set = ~output[self.names[column]].isin(_ABSENT).to_numpy()
+            was_blank = blank(self.input[column]).to_numpy()[self.positions]
+            now_set = ~blank(output[self.names[column]]).to_numpy()
             values = output[self.names[column]].to_numpy()
             cells = self.filled.get(column, {})
             for i in np.flatnonzero(was_blank & now_set):
                 cell = cells.get(self.positions[i])
                 if cell is None or cell[1] != values[i]:
                     raise PermissionViolation(f"numeric blank filled in {column!r}")
+
+    def number_conversion(self) -> List[Dict[str, Any]]:
+        """Per writable column of numbers: what was rewritten and what is left."""
+        out = []
+        numeric = set(_numeric_columns(self.input))
+        output = self.input if self._output is None else self._output
+        for column in self.input.columns:
+            if column not in self.write or column not in numeric:
+                continue
+            current = column if self._output is None else self.names[column]
+            converted, blanked = rewritten(self.input[column].iloc[self.positions],
+                                           output[current])
+            unresolved, unconverted = open_cells(output[current])
+            if converted or blanked or unresolved or unconverted:
+                out.append({"column": column, "converted": converted, "blanked": blanked,
+                            "unresolved": unresolved, "unconverted": unconverted})
+        return out
+
+    def _label(self, column: str) -> pd.Series:
+        if column not in self._labels:
+            self._labels[column] = labels(self.input[column], self._declared.get(column, ()))
+        return self._labels[column]
 
     # ------------------------------------------------------- unit-price rules
     def check_rules(self) -> List[Dict[str, Any]]:
@@ -367,16 +396,17 @@ class Enforcer:
         would put there or why there is none."""
         if rule["rule_id"] in self._checks:
             return self._checks[rule["rule_id"]]
-        data = self.input
+        data = self.values
+        label = {c: self._label(c) for c in rule["group_by"]}
         amount = pd.to_numeric(data[rule["amount_column"]], errors="coerce")
         quantity = pd.to_numeric(data[rule["quantity_column"]], errors="coerce")
         sized = np.isfinite(quantity) & (quantity > 0)
         grouped = pd.Series(True, index=data.index)
         for column in rule["group_by"]:
-            grouped &= data[column] != ""
+            grouped &= label[column] != ""
         usable = np.isfinite(amount) & sized & grouped
         keys = pd.Series(
-            list(zip(*[data[c] for c in rule["group_by"]])) if rule["group_by"]
+            list(zip(*[label[c] for c in rule["group_by"]])) if rule["group_by"]
             else [()] * len(data), index=data.index)
         price = (amount[usable] / quantity[usable]).abs()
         groups: Dict[tuple, tuple] = {}  # key -> (median, rows, any negative amount)
@@ -416,7 +446,7 @@ class Enforcer:
         if status == "checked" and not ambiguous:
             found["repairs"] = repairs(
                 data, rule, found, self.dimensions, self.times, _numeric_columns(data), decimals,
-                _decimals(data[rule["quantity_column"]]))
+                _decimals(data[rule["quantity_column"]]), self.input, self._label)
         self._checks[rule["rule_id"]] = found
         return found
 
@@ -429,7 +459,7 @@ class Enforcer:
             current = self.names.get(column)
             if column not in self.write or current not in raw.columns or current in skipped:
                 continue
-            absent = raw[current].isin(_ABSENT).to_numpy()
+            absent = blank(raw[current]).to_numpy()
             if not absent.any() or absent.mean() > null_threshold:
                 continue
             self._fill_considered.add(column)
@@ -524,7 +554,7 @@ class Enforcer:
                 "rows_flagged": len(flags),
                 "rows_repaired": sum(f["repaired"] and f["row"] in survivors for f in flags),
                 "rows_filled": sum(entry["row"] in survivors for entry in fills),
-                "rows_blank": int(output[current].isin(_ABSENT).sum()),
+                "rows_blank": int(blank(output[current]).sum()),
                 "flags_path": str(flags_path)}
 
     def report(self) -> Dict[str, Any]:
@@ -534,4 +564,5 @@ class Enforcer:
             "permissions": self.permissions,
             "blocked": self.blocked,
             "rule_results": self.check_rules(),
+            "number_conversion": self.number_conversion(),
         }

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal, InvalidOperation
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 import numpy as np
 import pandas as pd
@@ -119,12 +119,15 @@ def _is_time(texts: List[str]) -> bool:
 
 def repairs(data: pd.DataFrame, rule: Dict[str, Any], check: Dict[str, Any],
             dimensions: Sequence[str], times: Sequence[str], numeric: Sequence[str],
-            decimals: int, quantity_decimals: int) -> Dict[int, str]:
+            decimals: int, quantity_decimals: int, rows: pd.DataFrame,
+            label: Callable[[str], pd.Series]) -> Dict[int, str]:
     """{input row: repaired amount text} for one checked, unambiguous rule.
 
     `dimensions` and `times` are the columns the intent gave those roles. Other
     non-numeric columns are looked at too, so that the protection against swept
-    changes does not rest on what the caller listed.
+    changes does not rest on what the caller listed. `data` holds the amounts
+    and quantities as read, `rows` the imported text, and `label` gives a
+    column's cells as group labels.
     """
     amount_text = data[rule["amount_column"]].tolist()
     quantity_text = data[rule["quantity_column"]].tolist()
@@ -134,7 +137,7 @@ def repairs(data: pd.DataFrame, rule: Dict[str, Any], check: Dict[str, Any],
     # rows that are identical cell for cell are one row
     first: Dict[tuple, int] = {}
     same = [first.setdefault(row, i)
-            for i, row in enumerate(data.itertuples(index=False, name=None))]
+            for i, row in enumerate(rows.itertuples(index=False, name=None))]
 
     checked = [int(i) for i in check["price"].index if same[i] == i]
     ratio = (check["price"] / check["median"]).to_dict()
@@ -151,8 +154,9 @@ def repairs(data: pd.DataFrame, rule: Dict[str, Any], check: Dict[str, Any],
         return {}
 
     groups: Dict[tuple, List[int]] = {}
+    by = [label(c).tolist() for c in rule["group_by"]]
     for i in checked:
-        groups.setdefault(tuple(data[c].iat[i] for c in rule["group_by"]), []).append(i)
+        groups.setdefault(tuple(column[i] for column in by), []).append(i)
 
     text_columns = [c for c in data.columns if c not in numeric]
     times = list(dict.fromkeys(
@@ -163,7 +167,7 @@ def repairs(data: pd.DataFrame, rule: Dict[str, Any], check: Dict[str, Any],
     for column in times:
         of = _times(data[column].tolist())
         stamps[column] = [of[t] for t in data[column]]
-    cells = {column: data[column].tolist() for column in dimensions}
+    cells = {column: label(column).tolist() for column in dimensions}
 
     everywhere: Dict[tuple, List[int]] = {}  # (column, value) -> rows of the whole table
     for column in dimensions:
