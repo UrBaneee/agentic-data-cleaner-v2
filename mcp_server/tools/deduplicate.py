@@ -1,6 +1,8 @@
 # mcp_server/tools/deduplicate.py
 from __future__ import annotations
 from typing import Any, Dict
+
+import pandas as pd
 from pathlib import Path
 
 from ._utils import version_path, ensure_dirs, read_raw, typed_view, write_csv
@@ -159,6 +161,15 @@ def _is_null(val):
         return False
 
 
+def _identical_texts(compare, raw):
+    """What two rows must share to be copies: their text now and, for cells this
+    call filled or repaired, their text before that. Two estimates that differ
+    must not be merged because both cells were blank."""
+    if compare is raw:
+        return raw
+    return pd.concat([compare, raw], axis=1, ignore_index=True)
+
+
 def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, Any]:
     validate_params("deduplicate", params)
     d = ensure_dirs(run_dir)
@@ -208,7 +219,7 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
         subset = params.get("subset")
         if params.get("raw_text_compare"):
             # only rows whose text is identical in every cell (K6)
-            df2 = df.loc[~compare.duplicated(keep="first")]
+            df2 = df.loc[~_identical_texts(compare, raw).duplicated(keep="first")]
         elif subset:
             df2 = df.drop_duplicates(subset=subset, keep="first")
         else:
@@ -248,7 +259,7 @@ def run(dataset_path: str, params: Dict[str, Any], run_dir: str) -> Dict[str, An
         kept = [int(i) for i in df2.index]
         if groups is None:
             subset = params.get("subset")
-            frame = compare if params.get("raw_text_compare") else df
+            frame = _identical_texts(compare, raw) if params.get("raw_text_compare") else df
             groups = _duplicate_of(frame, subset, kept)
             match = "subset" if subset and not params.get("raw_text_compare") else "exact"
         result["row_alignment"] = {"kept": kept, "reason": "duplicate",
