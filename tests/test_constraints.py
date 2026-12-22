@@ -143,13 +143,13 @@ def test_blocked_step_does_not_hold_back_later_ones_but_the_gate_does(tmp_path, 
     result = _clean(tmp_path, csv, _intent(), [
         _step(1, "normalize_schema"),                                  # rename: not permitted
         _step(2, "handle_missing", depends_on=["s1"]),                 # still runs
-        _step(3, "deduplicate", depends_on=["s2"], confidence=0.1),    # gate
+        _step(3, "coerce_types", depends_on=["s2"], confidence=0.1),   # gate
         _step(4, "validate_data", depends_on=["s3"]),
     ])
     assert _statuses(result) == [
         ("normalize_schema", "skipped", "other"),
         ("handle_missing", "executed", None),
-        ("deduplicate", "skipped", "confidence_gate"),
+        ("coerce_types", "skipped", "confidence_gate"),
         ("validate_data", "skipped", "dependency_not_met"),
     ]
     assert result["needs_review"] is True   # from the gate, not from permissions
@@ -319,3 +319,27 @@ def test_outliers_are_never_clipped_or_removed(tmp_path, csv, params):
     assert read_raw(result["cleaned_path"])["revenue"].tolist() == read_raw(csv)["revenue"].tolist()
     blocked = result["constraint_enforcement"]["blocked"][0]
     assert (blocked["reason"], blocked["columns"]) == ("outlier_change_not_allowed", ["revenue", "units"])
+
+
+@pytest.mark.parametrize("params,removal,expected", [
+    ({}, ["exact_duplicate"], ("executed", None)),
+    ({"method": "exact", "subset": []}, ["exact_duplicate"], ("executed", None)),
+    ({}, [], ("skipped", "other")),                                  # permission still applies
+    ({"subset": ["Product"]}, ["other"], ("skipped", "confidence_gate")),
+    ({"method": "fuzzy", "subset": ["note"]}, ["other"], ("skipped", "confidence_gate")),
+])
+def test_only_full_row_exact_deduplication_passes_the_gate(tmp_path, csv, params, removal,
+                                                          expected):
+    result = _clean(tmp_path, csv, _intent(removal=removal),
+                    [_step(1, "deduplicate", params, confidence=0.1)])
+    assert _statuses(result)[0][1:] == expected
+    assert len(read_raw(result["cleaned_path"])) == (6 if expected[0] == "executed" else 7)
+
+
+def test_the_gate_still_holds_deduplication_without_constraints(tmp_path, csv):
+    plan = {"plan_id": "g", "intent": {"dataset_path": csv, "detected_issues": []},
+            "global_constraints": DEFAULT_GLOBAL_CONSTRAINTS,
+            "steps": [_step(1, "deduplicate", confidence=0.1)]}
+    result = asyncio.run(clean_dataset(csv, plan=json.dumps(plan), run_id="g",
+                                       artifact_root=str(tmp_path)))
+    assert _statuses(result)[0][1:] == ("skipped", "confidence_gate")

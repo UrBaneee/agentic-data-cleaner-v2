@@ -142,7 +142,16 @@ class PlanExecutor:
         # Clamp threshold to sane range
         threshold = max(0.05, min(0.99, threshold))
 
-        if isinstance(confidence, (int, float)) and float(confidence) < threshold:
+        # Under constraints, removing whole-row exact duplicates is not held
+        # back by the gate; row_removal still decides whether it may happen.
+        exact_full_row = (
+            self.enforcer is not None
+            and mcp_tool in ("deduplicate", "remove_duplicates")
+            and (step.get("params") or {}).get("method", "exact") == "exact"
+            and not (step.get("params") or {}).get("subset"))
+
+        if (not exact_full_row and isinstance(confidence, (int, float))
+                and float(confidence) < threshold):
             run_state.skip_step(
                 step_id,
                 reason=f"Confidence gate: {float(confidence):.3f} < {threshold:.3f} (risk={risk_level})",

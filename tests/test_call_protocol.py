@@ -198,7 +198,8 @@ def test_constraints_end_to_end(tmp_path, csv, stub):
     assert after["name"].tolist() == ["a", "b", "a"]        # writable: trimmed
     assert after["score"].tolist() == ["1", "", "1"]
     assert result["constraint_enforcement"]["enforced"] is True
-    assert result["llm_usage"] == USAGE_ONE and result["needs_review"] is True
+    # the low-confidence exact dedup reaches the permissions (none here), not the gate
+    assert result["llm_usage"] == USAGE_ONE and result["needs_review"] is False
 
 
 def test_permission_violation_has_usage(tmp_path, csv, stub, monkeypatch):
