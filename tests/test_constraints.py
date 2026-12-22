@@ -138,7 +138,7 @@ def test_only_writable_cells_change_and_the_rule_flags(tmp_path, csv):
     assert (rule["status"], rule["rows_flagged"], rule["rows_repaired"]) == ("checked", 1, 0)
     assert rule["rows_checked"] == 6 and rule["rows_unchecked"] == 1
     flags = json.loads(open(rule["flags_path"]).read())["flags"]
-    assert flags[0]["row"] == 2 and flags[0]["not_repaired_reason"] == "repair_not_implemented"
+    assert flags[0]["row"] == 2 and flags[0]["not_repaired_reason"] == "repair_step_not_run"
 
 
 def test_blocked_step_does_not_hold_back_later_ones_but_the_gate_does(tmp_path, csv):

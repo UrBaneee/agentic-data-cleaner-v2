@@ -44,6 +44,11 @@ class SkillRegistry:
                 "inputs": {"dataset_ref": "current"},
                 "effects": {"produces_new_dataset_version": True, "produces_diff": True},
             },
+            "repair_magnitude": {
+                "mcp_tool": "repair_magnitude",
+                "inputs": {"dataset_ref": "current"},
+                "effects": {"produces_new_dataset_version": True, "produces_diff": True},
+            },
             "deduplicate": {
                 "mcp_tool": "deduplicate",
                 "inputs": {"dataset_ref": "current"},

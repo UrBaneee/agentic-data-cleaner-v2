@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 import yaml
 
-from agent.contracts.plan import DATA_MUTATING_TOOLS, example_plan, validate_plan
+from agent.contracts.plan import DATA_MUTATING_TOOLS, RULE_TOOLS, example_plan, validate_plan
 from mcp_server.tools import (clean_strings, coerce_types, deduplicate, handle_missing,
                               handle_outliers, normalize_dates, normalize_schema)
 from mcp_server.tools.param_contracts import (PARAM_CONTRACTS, ParamContractError,
@@ -34,7 +34,8 @@ def test_skill_yaml_matches_the_code_contract():
         skill = yaml.safe_load(path.read_text(encoding="utf-8"))
         if skill.get("mcp_tool") in PARAM_CONTRACTS:
             seen[skill["mcp_tool"]] = skill["params_schema"]
-    assert set(seen) == set(PARAM_CONTRACTS)
+    # a rule-only tool has no skill file: those feed the fixed system prompt
+    assert set(seen) == set(PARAM_CONTRACTS) - set(RULE_TOOLS)
     for tool, schema in seen.items():
         contract = PARAM_CONTRACTS[tool]
         assert set(schema) == set(contract), tool

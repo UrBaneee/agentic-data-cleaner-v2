@@ -74,9 +74,13 @@ DATA_MUTATING_TOOLS: Tuple[str, ...] = (
     "normalize_schema",
     "handle_missing",
     "normalize_dates",
+    "repair_magnitude",
     "deduplicate",
     "handle_outliers",
 )
+
+# Tools a plan may only name when the request carries a unit-price rule.
+RULE_TOOLS: Tuple[str, ...] = ("repair_magnitude",)
 
 # Accepted on input, rewritten to the canonical name before execution.
 MUTATING_TOOL_ALIASES: Dict[str, str] = {
@@ -301,6 +305,24 @@ def validate_plan(plan: Dict[str, Any]) -> None:
         guards = step["guards"]
         if not isinstance(guards, dict):
             raise ValueError(f"Step[{i}].guards must be a dict")
+
+    _check_repair_order([MUTATING_TOOL_ALIASES.get(s["mcp_tool"], s["mcp_tool"])
+                         for s in plan["steps"]])
+
+
+def _check_repair_order(tools: List[str]) -> None:
+    """K9: fills and date normalization, then the repair, then deduplication."""
+    if "repair_magnitude" not in tools:
+        return
+    for i, tool in enumerate(tools):
+        if tool != "repair_magnitude":
+            continue
+        late = sorted({"handle_missing", "normalize_dates"} & set(tools[i + 1:]))
+        early = sorted({"deduplicate"} & set(tools[:i]))
+        if late or early:
+            raise ValueError(
+                "repair_magnitude must come after handle_missing and normalize_dates "
+                f"and before deduplicate; out of order: {late + early}")
 
 
 def example_plan() -> Plan:

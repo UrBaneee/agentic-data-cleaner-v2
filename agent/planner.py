@@ -476,6 +476,21 @@ class CleaningPlanner:
                 category="data_quality",
             )
 
+        # 3b) magnitude repair, only under a rule whose amount may be written
+        if self._repairable_amounts(intent):
+            self._add_magnitude_repair(plan)
+            trace(
+                rule="writable_unit_price_rule",
+                matched=True,
+                reason="a unit-price rule covers a writable amount column",
+                action="add_step",
+                step_id="step_magnitude_repair",
+                skill_key="repair_magnitude",
+                mcp_tool="repair_magnitude",
+                risk_level="medium",
+                category="data_quality",
+            )
+
         # 4) duplicates
         # Distinguish observed duplicates (high-confidence) from precautionary
         # dedup triggered by dirty_string_values (medium-confidence: string
@@ -829,6 +844,30 @@ class CleaningPlanner:
             signals=["date_format_inconsistency"],
             depends_on=self._last_step(plan),
         )
+
+    @staticmethod
+    def _repairable_amounts(intent: CleaningIntent) -> bool:
+        block = _intent_payload(intent).get("constraints")
+        if not block:
+            return False
+        write = set(block["permissions"]["write_columns"])
+        return any(r["amount_column"] in write for r in block["unit_price_rules"])
+
+    def _add_magnitude_repair(self, plan: Dict[str, Any]):
+        self._append_skill_step(
+            plan,
+            skill_key="repair_magnitude",
+            step_id="step_magnitude_repair",
+            skill_name="Magnitude Repair",
+            params={},
+            mutates=True,
+            risk="medium",
+            why="Repair amounts scaled by a power of ten where only one repair is possible.",
+            signals=["unit_price_rule"],
+            depends_on=[],  # decided from the imported input, not from earlier steps
+        )
+        # what it does is fixed by the contract, not estimated from the profile
+        plan["steps"][-1]["decision"]["confidence"] = 0.9
 
     def _add_deduplication(
         self,

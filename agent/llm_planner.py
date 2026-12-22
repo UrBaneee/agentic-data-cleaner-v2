@@ -15,6 +15,7 @@ from agent.contracts.plan import (
     normalize_plan,
     validate_plan,
     AVAILABLE_TOOLS,
+    RULE_TOOLS,
     DATA_MUTATING_TOOLS,
     READ_ONLY_TOOLS,
     VALID_DATASET_REFS,
@@ -29,6 +30,10 @@ logger = logging.getLogger(__name__)
 
 
 # Added to the user prompt only when the intent carries `constraints`.
+# The system prompt is the same for every request; rule-only tools are
+# introduced in the user prompt of the requests that can use them.
+_PROMPT_MUTATING_TOOLS = tuple(t for t in DATA_MUTATING_TOOLS if t not in RULE_TOOLS)
+
 _CONSTRAINTS_PROMPT = """
 ## Enforced Permissions
 `Intent.constraints.permissions` is enforced by code. Plan only within it:
@@ -39,6 +44,21 @@ _CONSTRAINTS_PROMPT = """
 - Missing numeric values are never filled statistically. handle_missing fills a blank amount only from a checked rule in `unit_price_rules`; for that, plan handle_missing and do not list the amount column in its skip_columns. This overrides the general guidance on which columns to skip.
 Steps outside these permissions are narrowed or skipped.
 """
+
+
+_REPAIR_PROMPT = """
+## Magnitude repair
+A unit-price rule covers an amount column in `write_columns`, so one more mutating tool is available: mcp_tool "repair_magnitude". It repairs an amount scaled by a power of ten where only one repair is possible; code decides which cells. Plan it once, with empty params, decision.risk_level "medium" and decision.confidence 0.9, after handle_missing and normalize_dates and before deduplicate.
+"""
+
+
+def _can_repair(intent: Any) -> bool:
+    """True when a unit-price rule's amount column may be written."""
+    block = intent.get("constraints") if isinstance(intent, dict) else None
+    if not block:
+        return False
+    write = set((block.get("permissions") or {}).get("write_columns") or [])
+    return any(r.get("amount_column") in write for r in block.get("unit_price_rules") or [])
 
 
 def rule_fallback_allowed() -> bool:
@@ -210,6 +230,9 @@ class LLMPlanner:
                 )
 
                 validate_plan(plan)
+                if not _can_repair(intent) and any(
+                        step["mcp_tool"] in RULE_TOOLS for step in plan["steps"]):
+                    raise ValueError(f"{RULE_TOOLS[0]} is not available for this request")
                 return plan
 
             except BudgetExhausted:
@@ -240,7 +263,7 @@ class LLMPlanner:
         """System prompt that teaches the LLM the tool catalog and plan schema."""
 
         skill_catalog = self._get_skill_catalog()
-        available_tools = json.dumps(sorted(list(AVAILABLE_TOOLS)), indent=2)
+        available_tools = json.dumps(sorted(AVAILABLE_TOOLS - set(RULE_TOOLS)), indent=2)
         valid_refs = json.dumps(sorted(list(VALID_DATASET_REFS)), indent=2)
 
         return f"""You are a data cleaning planner. You analyze a dataset profiling report and produce a JSON cleaning plan.
@@ -303,7 +326,7 @@ You MUST output a JSON object with this exact structure:
 ## Critical Rules
 1. mcp_tool MUST be exactly one of the valid tool names. No aliases, no inventions.
 2. dataset_ref MUST be a valid dataset reference (current, v0_raw, v1, v2, etc.).
-3. Steps that mutate data ({', '.join(DATA_MUTATING_TOOLS)}) MUST set produces_new_dataset_version=true, produces_diff=true, and provide a new_dataset_ref (v1, v2, v3...).
+3. Steps that mutate data ({', '.join(_PROMPT_MUTATING_TOOLS)}) MUST set produces_new_dataset_version=true, produces_diff=true, and provide a new_dataset_ref (v1, v2, v3...).
 4. Non-mutating steps ({', '.join(READ_ONLY_TOOLS)}) MUST set produces_new_dataset_version=false, produces_diff=false, new_dataset_ref=null.
 5. Dataset version tracking — THIS IS CRITICAL, follow these rules exactly:
    - The initial raw dataset is "v0_raw".
@@ -433,6 +456,8 @@ How to use it:
 
         constraints_section = (
             _CONSTRAINTS_PROMPT if "constraints" in (intent or {}) else "")
+        if _can_repair(intent):
+            constraints_section += _REPAIR_PROMPT
 
         feedback_section = ""
         if feedback:
@@ -476,7 +501,9 @@ Analyze the profiling report carefully, decide which cleaning steps are needed b
         columns = [{"name": f"c{i}"} for i in range(self._TRUNCATE_BUDGET + 1)]
         return self._build_user_prompt(
             dataset_path="data.csv", profiling_report={"columns": columns},
-            intent={"constraints": {}, "glossary_coverage": "absent"},
+            intent={"constraints": {"permissions": {"write_columns": ["c0"]},
+                                    "unit_price_rules": [{"amount_column": "c0"}]},
+                    "glossary_coverage": "absent"},
             global_constraints={}, include_profiling_step=False, feedback="<feedback>")
 
     def _get_skill_catalog(self) -> str:

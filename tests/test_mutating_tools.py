@@ -18,6 +18,7 @@ import pytest
 from agent.contracts.plan import (
     AVAILABLE_TOOLS,
     DATA_MUTATING_TOOLS,
+    RULE_TOOLS,
     DEFAULT_GLOBAL_CONSTRAINTS,
     MUTATING_TOOL_ALIASES,
     READ_ONLY_TOOL_ALIASES,
@@ -38,6 +39,7 @@ PARAMS = {
     "normalize_schema": {},
     "handle_missing": {},
     "normalize_dates": {"date_columns": ["when"]},
+    "repair_magnitude": {},
     "deduplicate": {},
     "handle_outliers": {"columns": ["score"]},
 }
@@ -89,6 +91,13 @@ def test_every_available_tool_is_classified_once():
     assert set(MUTATING_TOOL_ALIASES.values()) <= set(DATA_MUTATING_TOOLS)
 
 
+def test_a_rule_tool_does_nothing_without_a_rule(tmp_path):
+    result = _clean(tmp_path, [_step(1, "repair_magnitude")])
+    assert [(s["operation"], s["status"]) for s in result["executed_steps"]] == [
+        ("repair_magnitude", "skipped")]
+    assert result["input_sha256"] == result["output_sha256"]
+
+
 def test_every_module_that_writes_a_dataset_is_listed():
     writes = re.compile(r"^(?!\s*(#|def )).*(write_csv\(|\.to_csv\()", re.M)
     writers = {p.stem for p in TOOLS_DIR.glob("*.py")
@@ -109,12 +118,14 @@ def test_registry_and_params_cover_the_list():
 
 def test_planner_prompt_uses_the_lists():
     prompt = LLMPlanner(SkillRegistry.load_default(), llm_provider=MagicMock())._build_system_prompt()
-    assert f"Steps that mutate data ({', '.join(DATA_MUTATING_TOOLS)}) MUST" in prompt
+    plannable = [t for t in DATA_MUTATING_TOOLS if t not in RULE_TOOLS]
+    assert f"Steps that mutate data ({', '.join(plannable)}) MUST" in prompt
     assert f"Non-mutating steps ({', '.join(READ_ONLY_TOOLS)}) MUST" in prompt
-    assert " → ".join(DATA_MUTATING_TOOLS) in prompt
+    assert " → ".join(plannable) in prompt
+    assert not any(tool in prompt for tool in RULE_TOOLS)
 
 
-@pytest.mark.parametrize("tool", DATA_MUTATING_TOOLS)
+@pytest.mark.parametrize("tool", [t for t in DATA_MUTATING_TOOLS if t not in RULE_TOOLS])
 def test_output_is_adopted_and_reported_even_if_effects_say_no(tmp_path, tool):
     result = _clean(tmp_path, [_step(
         1, tool, produces_new_dataset_version=False, produces_diff=False)])

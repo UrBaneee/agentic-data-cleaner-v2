@@ -49,6 +49,7 @@ class MCPClient:
         "coerce_types": "coerce_types",
         "type_coercion": "coerce_types",
         "normalize_dates": "normalize_dates",
+        "repair_magnitude": "repair_magnitude",
         "date_normalization": "normalize_dates",
 
         # other
@@ -96,7 +97,7 @@ class MCPClient:
         dataset_path = inputs.get("dataset_path") or params.get(
             "dataset_path") or params.get("path")
 
-        if canonical in {"profile_dataset", "normalize_schema", "handle_missing", "deduplicate", "handle_outliers", "clean_strings", "coerce_types", "normalize_dates"}:
+        if canonical in {"profile_dataset", "normalize_schema", "handle_missing", "deduplicate", "handle_outliers", "clean_strings", "coerce_types", "normalize_dates", "repair_magnitude"}:
             if not dataset_path:
                 raise ValueError(
                     f"{canonical} requires dataset_path in inputs['dataset_path'] (or params).")
@@ -115,7 +116,7 @@ class MCPClient:
             prof["report_path"] = report_path
             return self._jsonify(prof)
 
-        if canonical in {"normalize_schema", "handle_missing", "deduplicate", "handle_outliers", "clean_strings", "coerce_types", "normalize_dates"}:
+        if canonical in {"normalize_schema", "handle_missing", "deduplicate", "handle_outliers", "clean_strings", "coerce_types", "normalize_dates", "repair_magnitude"}:
             return self._jsonify(
                 self._mock_dataset_transform(
                     dataset_path=dataset_path,

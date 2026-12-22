@@ -10,6 +10,7 @@ from typing import Any, Dict
 
 from agent.contracts.plan import (
     DATA_MUTATING_TOOLS,
+    RULE_TOOLS,
     SKIP_CONFIDENCE_GATE,
     SKIP_DEPENDENCY_NOT_MET,
     SKIP_OTHER,
@@ -176,6 +177,11 @@ class PlanExecutor:
             })
             return
         # --- end confidence gate ---
+
+        if mcp_tool in RULE_TOOLS and not (self.enforcer and self.enforcer.rules):
+            run_state.skip_step(step_id, reason="Not permitted: no unit-price rule",
+                                code=SKIP_OTHER)
+            return
 
         # --- Permissions (K6/K7): after dependencies and the confidence gate ---
         step_params = dict(step.get("params", {}))

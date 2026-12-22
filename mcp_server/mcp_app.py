@@ -403,6 +403,7 @@ def _ingest(dataset_path: str, run_dir: str) -> str:
 _SAFE_TOOLS = {"clean_strings", "normalize_schema", "normalize_dates"}
 _LOSSY_RECOVERABLE_TOOLS = {
     "deduplicate", "remove_duplicates", "handle_outliers", "coerce_types", "handle_missing",
+    "repair_magnitude",
 }
 _IMPACT_ROWS_REMOVED_THRESHOLD = 0.10   # rule 2
 _IMPACT_CELLS_CHANGED_THRESHOLD = 0.20  # rule 2

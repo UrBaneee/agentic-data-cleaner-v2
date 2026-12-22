@@ -1,6 +1,6 @@
 """Enforce the permissions of a constraints block (K6, K7), run the unit-price
-check (K8) and fill blank amounts from a checked rule (K9). A broken rule never
-changes a value; repairing belongs to C5.
+check (K8), fill blank amounts from a checked rule and repair an amount scaled
+by a power of ten (K9). A broken rule alone never changes a value.
 
 Steps are narrowed before they run, every new version is compared with the one
 before it, and the final output is compared with the imported input.
@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 
 from agent.contracts.constraints import CONSTRAINT_CONTRACT_VERSION
+from agent.repair import repairs
 from mcp_server.tools._utils import (
     AMBIGUOUS_NULLS, NULL_TOKENS, numeric_values, read_raw, typed_view, write_json)
 from mcp_server.tools.clean_strings import default_columns
@@ -66,7 +67,8 @@ def _rows(frame: pd.DataFrame) -> List[tuple]:
 
 
 class Enforcer:
-    def __init__(self, constraints: Dict[str, Any], input_path: str, out_dir: str):
+    def __init__(self, constraints: Dict[str, Any], input_path: str, out_dir: str,
+                 roles: Optional[Dict[str, str]] = None):
         permissions = constraints["permissions"]
         self.permissions = permissions
         self.rules = constraints["unit_price_rules"]
@@ -84,6 +86,14 @@ class Enforcer:
         self._pending: Dict[str, Dict[int, tuple]] = {}
         self._fill_considered: set = set()  # columns a handle_missing step looked at
         self._output: Optional[pd.DataFrame] = None
+        roles = roles or {}  # relevant column -> role (K2)
+        self.dimensions = [c for c in self.input.columns if roles.get(c) == "dimension"]
+        self.times = [c for c in self.input.columns if roles.get(c) == "time"]
+        # as `filled`, for amounts repaired
+        self.repaired: Dict[str, Dict[int, tuple]] = {}
+        self._pending_repairs: Dict[str, Dict[int, tuple]] = {}
+        self._repair_ran: set = set()  # columns a repair step ran on
+        self._repair_considered: set = set()
 
     def _writable(self) -> set:
         return {self.names[c] for c in self.write if c in self.names}
@@ -96,7 +106,8 @@ class Enforcer:
     def narrow(self, step_id: str, tool: str, params: Dict[str, Any],
                path: str) -> Optional[Dict[str, Any]]:
         """The params to run with, or None when the whole step is not permitted."""
-        self._pending = {}
+        self._pending, self._pending_repairs = {}, {}
+        self._repair_considered = set()
 
         def skip(reason, columns=()):
             self._record(step_id, tool, "step_skipped", reason, columns)
@@ -134,14 +145,28 @@ class Enforcer:
                 if not exact_all:
                     return skip(NO_REMOVAL)
                 out["raw_text_compare"] = True
-            # an estimate must not make two records look alike (K6)
-            restore = {
-                self.names[column]: {str(i): cells[row][0]
-                                     for i, row in enumerate(self.positions) if row in cells}
-                for column, cells in self.filled.items()}
+            # Neither an estimate nor, unless other rows may go too, a repair
+            # may make two records look alike (K6).
+            changed = [self.filled]
+            if "other" not in self.removal:
+                changed.append(self.repaired)
+            restore: Dict[str, Dict[str, str]] = {}
+            for kind in changed:
+                for column, cells in kind.items():
+                    restore.setdefault(self.names[column], {}).update(
+                        {str(i): cells[row][0]
+                         for i, row in enumerate(self.positions) if row in cells})
             if any(restore.values()):
                 out["compare_as"] = restore
             return out
+
+        if tool == "repair_magnitude":
+            amounts = list(dict.fromkeys(r["amount_column"] for r in self.rules))
+            denied = [self.names[c] for c in amounts if c not in self.write]
+            if denied and len(denied) == len(amounts):
+                return skip(NOT_WRITABLE, denied)
+            excluded(denied)
+            return {"repairs": self._plan_repairs(raw, set(params.get("skip_columns", [])))}
 
         if tool == "handle_outliers":
             # Outliers are never capped or removed under constraints, whatever
@@ -278,6 +303,11 @@ class Enforcer:
             for column, cells in self._pending.items():
                 self.filled.setdefault(column, {}).update(cells)
             self._pending = {}
+        if tool == "repair_magnitude":
+            for column, cells in self._pending_repairs.items():
+                self.repaired.setdefault(column, {}).update(cells)
+            self._repair_ran |= self._repair_considered
+            self._pending_repairs = {}
 
     def verify_output(self, output_path: str) -> None:
         """K6 on the whole call: final output against the imported input."""
@@ -295,7 +325,16 @@ class Enforcer:
             if not np.array_equal(source, output[self.names[column]].to_numpy()):
                 raise PermissionViolation(f"values changed in non-writable column {column!r}")
         self._verify_fills(output)
+        self._forget_rolled_back(output)
         self._output = output
+
+    def _forget_rolled_back(self, output: pd.DataFrame) -> None:
+        where = {row: i for i, row in enumerate(self.positions)}
+        for column, cells in self.repaired.items():
+            values = pd.to_numeric(output[self.names[column]], errors="coerce").to_numpy()
+            self.repaired[column] = {
+                row: cell for row, cell in cells.items()
+                if row not in where or values[where[row]] == float(cell[1])}
 
     def _verify_fills(self, output: pd.DataFrame) -> None:
         """A numeric blank of the input has a value now only if a rule put it there."""
@@ -366,10 +405,16 @@ class Enforcer:
             else:
                 blanks[row] = (f"{quantity[row] * group[0]:.{decimals}f}", group[0])
 
-        self._checks[rule["rule_id"]] = {
+        found = {
             "status": status, "checked": checked, "price": price, "median": median,
-            "flagged": price.index[~consistent], "blanks": blanks}
-        return self._checks[rule["rule_id"]]
+            "flagged": price.index[~consistent], "blanks": blanks, "groups": groups}
+        found["repairs"] = {}
+        if status == "checked" and not ambiguous:
+            found["repairs"] = repairs(
+                data, rule, found, self.dimensions, self.times, _numeric_columns(data), decimals,
+                _decimals(data[rule["quantity_column"]]))
+        self._checks[rule["rule_id"]] = found
+        return found
 
     def _plan_fills(self, raw: pd.DataFrame, skipped: set,
                     null_threshold: float) -> Dict[str, Dict[str, str]]:
@@ -398,6 +443,28 @@ class Enforcer:
                 fills[current] = cells
         return fills
 
+    def _plan_repairs(self, raw: pd.DataFrame,
+                      skipped: set) -> Dict[str, Dict[str, str]]:
+        """{current column: {current row: text}} for this repair step."""
+        planned: Dict[str, Dict[str, str]] = {}
+        for rule in self.rules:
+            column = rule["amount_column"]
+            current = self.names.get(column)
+            if column not in self.write or current not in raw.columns or current in skipped:
+                continue
+            self._repair_considered.add(column)
+            check = self._check(rule)
+            cells = {}
+            for i, row in enumerate(self.positions):
+                value = check["repairs"].get(row)
+                if value is not None:
+                    cells[str(i)] = value
+                    self._pending_repairs.setdefault(column, {})[row] = (
+                        raw[current].iat[i], value)
+            if cells:
+                planned[current] = cells
+        return planned
+
     def _report_rule(self, rule: Dict[str, Any]) -> Dict[str, Any]:
         check = self._check(rule)
         status, column = check["status"], rule["amount_column"]
@@ -407,12 +474,20 @@ class Enforcer:
             why = "rule_unverifiable"
         elif not writable:
             why = "column_not_writable"
+        elif column not in self._repair_ran:
+            why = "repair_step_not_run"
         else:
-            why = "repair_not_implemented"
-        flags = [{"row": int(i), "observed_unit_price": float(check["price"][i]),
-                  "reference_unit_price": float(check["median"][i]), "repaired": False,
-                  "not_repaired_reason": why}
-                 for i in check["flagged"]]
+            why = "no_unique_repair"
+        repaired = self.repaired.get(column, {}) if status == "checked" else {}
+        flags = []
+        for i in check["flagged"]:
+            cell = repaired.get(int(i)) if int(i) in check["repairs"] else None
+            flags.append({
+                "row": int(i), "observed_unit_price": float(check["price"][i]),
+                "reference_unit_price": float(check["median"][i]),
+                "repaired": cell is not None,
+                "repaired_value": float(cell[1]) if cell else None,
+                "not_repaired_reason": None if cell else why})
 
         cells = self.filled.get(column, {})
         fills, unfilled = [], []
@@ -442,7 +517,8 @@ class Enforcer:
         survivors = set(self.positions)
         return {"rule_id": rule_id, "status": status, "rows_checked": check["checked"],
                 "rows_unchecked": int(len(self.input) - check["checked"]),
-                "rows_flagged": len(flags), "rows_repaired": 0,
+                "rows_flagged": len(flags),
+                "rows_repaired": sum(f["repaired"] and f["row"] in survivors for f in flags),
                 "rows_filled": sum(entry["row"] in survivors for entry in fills),
                 "rows_blank": int(output[current].isin(_ABSENT).sum()),
                 "flags_path": str(flags_path)}
