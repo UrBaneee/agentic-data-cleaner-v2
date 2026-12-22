@@ -44,16 +44,21 @@ def _numeric_columns(raw: pd.DataFrame) -> List[str]:
 
 
 def _decimals(texts: pd.Series) -> int:
-    """Most decimal places among the numbers a column already holds."""
-    most = 0
-    for text in texts[~texts.isin(_ABSENT)].unique():
+    """The number of decimal places most rows of a column are written with.
+
+    Only non-missing cells that parse as finite numbers count. Trailing zeros
+    count, scientific notation is expanded, and the largest wins a tie.
+    """
+    present = texts[~texts.isin(_ABSENT)]
+    finite = present[np.isfinite(pd.to_numeric(present, errors="coerce"))]
+    rows: Dict[int, int] = {}
+    for text, count in finite.value_counts().items():
         try:
-            exponent = Decimal(text.strip()).as_tuple().exponent
+            places = max(0, -Decimal(text.strip()).as_tuple().exponent)
         except InvalidOperation:
             continue
-        if isinstance(exponent, int):
-            most = max(most, min(-exponent, 15))  # a double holds no more
-    return most
+        rows[places] = rows.get(places, 0) + int(count)
+    return max(rows, key=lambda places: (rows[places], places), default=0)
 
 
 def _rows(frame: pd.DataFrame) -> List[tuple]:

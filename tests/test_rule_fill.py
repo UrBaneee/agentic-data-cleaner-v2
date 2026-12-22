@@ -2,9 +2,10 @@
 import asyncio
 import json
 
+import pandas as pd
 import pytest
 
-from agent.enforcement import Enforcer, PermissionViolation
+from agent.enforcement import Enforcer, PermissionViolation, _decimals
 from mcp_server.mcp_app import clean_dataset
 from mcp_server.tools._utils import read_raw
 from test_constraints import _clean, _intent, _rule, _statuses, _step
@@ -134,3 +135,16 @@ def test_without_constraints_numeric_blanks_are_filled_as_before(tmp_path, sales
     result = asyncio.run(clean_dataset(sales, plan=json.dumps(plan), run_id="n",
                                        artifact_root=str(tmp_path)))
     assert "" not in read_raw(result["cleaned_path"])["revenue"].tolist()
+
+
+@pytest.mark.parametrize("texts,places", [
+    (["2.50", "5.00", "7.5"], 2),                      # trailing zeros count
+    (["1.25", "2.50", "2468.3999999999996"], 2),       # float noise is outvoted
+    (["1.5", "2.25"], 2),                              # tie: the larger
+    (["3", "4", "1.25"], 0),
+    (["2.50"] * 1 + ["1.5"] * 3, 1),                   # counted by row
+    (["1.5e3", "25e-3", "1e-3"], 3),
+    (["", "NA", "inf", "abc"], 0),
+])
+def test_the_fill_uses_the_most_common_decimal_places(texts, places):
+    assert _decimals(pd.Series(texts)) == places
