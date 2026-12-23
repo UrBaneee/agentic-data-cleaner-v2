@@ -387,6 +387,17 @@ class Enforcer:
             self._labels[column] = labels(self.input[column], self._declared.get(column, ()))
         return self._labels[column]
 
+    def due_repairs(self) -> List[str]:
+        """Amount columns whose repair the request calls for, whoever plans
+        (K9 (2)): writable, one checked rule on the column, and not yet
+        repaired in this call."""
+        amounts = [r["amount_column"] for r in self.rules]
+        return [r["amount_column"] for r in self.rules
+                if r["amount_column"] in self.write
+                and r["amount_column"] not in self._repair_ran
+                and amounts.count(r["amount_column"]) == 1
+                and self._check(r)["status"] == "checked"]
+
     # ------------------------------------------------------- unit-price rules
     def check_rules(self) -> List[Dict[str, Any]]:
         return [self._report_rule(rule) for rule in self.rules]

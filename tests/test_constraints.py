@@ -1,4 +1,5 @@
-"""Constraint contract "2" (appendix OO.1, K1-K13)."""
+"""Constraint contract "2" (appendix PP.1, K1-K13, sha256
+917575945f93e5da31ee75fe555532047c68a488e0a98f9beaf9f8dd71402721)."""
 import asyncio
 import copy
 import json

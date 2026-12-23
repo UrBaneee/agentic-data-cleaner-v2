@@ -332,6 +332,8 @@ def run_two_stage(
             include_profiling_step=include_stage2_profiling,
         )
         used_preset = preset_plan is not None and round_num == 1
+        if mode == "llm":
+            planner.due_repairs = enforcer.due_repairs() if enforcer else []
         if used_preset:
             # Use the caller-supplied plan as-is (MAEDA get_cleaning_plan → clean_dataset flow)
             plan2 = preset_plan

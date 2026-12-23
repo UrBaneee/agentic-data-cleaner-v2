@@ -1198,6 +1198,11 @@ def _run_clean(dataset_path: str, preset_plan: Optional[dict], planner_mode: str
             "risk_level": decision.get("risk_level"),
             "confidence": confidence,
             "mutates_dataset": (step.get("effects") or {}).get("mutates_dataset", False),
+            # K9 (2): only on a step the model did not ask for
+            **({"added_by": "code"}
+               if "added_by_code" in (decision.get("signals") or []) else {}),
+            **({"skip_columns_ignored_by_code": decision["skip_columns_ignored_by_code"]}
+               if decision.get("skip_columns_ignored_by_code") else {}),
             **lineage,
             **_execution_status_for_step(status_info),
         })

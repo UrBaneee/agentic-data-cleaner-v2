@@ -102,11 +102,14 @@ def test_the_order_of_the_reply_does_not_matter(tmp_path, monkeypatch):
     assert _table_of(result) == _expected(path)
 
 
-def test_an_empty_list_changes_nothing_and_still_reports(tmp_path, monkeypatch):
+def test_an_empty_list_gets_only_the_repair_the_rule_calls_for(tmp_path, monkeypatch):
     path, result, _ = _clean(tmp_path, monkeypatch, {"steps": []})
-    assert _ran(result) == ["extract_patterns", "compute_metrics", "generate_report"]
-    assert _table_of(result) == read_raw(path).to_dict("list")
-    assert result["semantic_no_change"] is True
+    assert _ran(result) == ["extract_patterns", "repair_magnitude",
+                            "compute_metrics", "generate_report"]
+    changed = read_raw(path)
+    after = read_raw(result["cleaned_path"])
+    cells = changed["revenue"] != after["revenue"]
+    assert sum(cells) == 1 and changed["revenue"][cells].iloc[0] != ""  # no fill
 
 
 def test_one_step_that_does_not_run_does_not_take_the_others_with_it(tmp_path, monkeypatch):

@@ -10,11 +10,12 @@ other plan.
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, List, Mapping
+from typing import Any, Dict, List, Mapping, Sequence
 
 from agent.contracts.plan import (
     DATA_MUTATING_TOOLS, MUTATING_TOOL_ALIASES, READ_ONLY_TOOL_ALIASES,
     READ_ONLY_TOOLS, RULE_TOOLS)
+from mcp_server.tools.normalize_schema import _to_snake
 
 SYSTEM_PROMPT = """You choose the cleaning steps for one table. Code adds analysis, validation and reporting steps, runs the plan and enforces the permissions; you only choose among the listed tools and set their parameters.
 
@@ -124,7 +125,29 @@ def user_prompt(report: Mapping[str, Any], intent: Mapping[str, Any],
     return "\n".join(parts)
 
 
-def expand(reply: Mapping[str, Any], intent: Mapping[str, Any]) -> Dict[str, Any]:
+ADDED = "added_by_code"
+ADDED_WHY = ("Added by code, not by the model: a unit-price rule of this request "
+             "applies and the plan left the step out.")
+KEPT_WHY = (" Code, not the model, removed from skip_columns what a unit-price rule "
+            "requires to be repaired: ")
+REPAIR = "repair_magnitude"
+
+
+def _override_skips(params: Dict[str, Any], due: Sequence[str]) -> List[str]:
+    """Take the columns a rule requires out of the repair's skip_columns,
+    under their input or renamed names. Returns what was taken out."""
+    skipped = params.get("skip_columns")
+    names = {*due, *(_to_snake(c) for c in due)}
+    if not isinstance(skipped, list):
+        return []
+    taken = [c for c in skipped if c in names]
+    if taken:
+        params["skip_columns"] = [c for c in skipped if c not in names]
+    return taken
+
+
+def expand(reply: Mapping[str, Any], intent: Mapping[str, Any],
+           due_repairs: Sequence[str] = ()) -> Dict[str, Any]:
     """The full plan for a short reply. ValueError says what is wrong with it."""
     chosen: Dict[str, Dict[str, Any]] = {}
     for i, step in enumerate(reply["steps"]):
@@ -149,9 +172,25 @@ def expand(reply: Mapping[str, Any], intent: Mapping[str, Any]) -> Dict[str, Any
         why = step.get("why") or (decision.get("why") if isinstance(decision, dict) else "")
         chosen[tool] = {"params": params, "why": str(why or "")}
 
+    added = bool(due_repairs) and REPAIR not in chosen
+    taken: List[str] = []
+    if added:
+        chosen[REPAIR] = {"params": {}, "why": ADDED_WHY}
+    elif due_repairs and REPAIR in chosen:
+        params = dict(chosen[REPAIR]["params"])
+        taken = _override_skips(params, due_repairs)
+        if taken:
+            why = chosen[REPAIR]["why"] + KEPT_WHY + ", ".join(taken) + "."
+            chosen[REPAIR] = {"params": params, "why": why.strip()}
+
     order = [tool for tool in DATA_MUTATING_TOOLS if tool in chosen]
     steps = [_step("extract_patterns")]
     steps += [_step(tool, chosen[tool]["params"], chosen[tool]["why"]) for tool in order]
+    for step in steps:
+        if step["mcp_tool"] == REPAIR and added:
+            step["decision"]["signals"] = [ADDED]
+        if step["mcp_tool"] == REPAIR and taken:
+            step["decision"]["skip_columns_ignored_by_code"] = taken
     if "deduplicate" in chosen:
         steps.append(_step("validate_data"))
     steps += [_step("compute_metrics"), _step("generate_report")]

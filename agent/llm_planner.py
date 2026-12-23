@@ -87,6 +87,8 @@ class LLMPlanner:
         self.llm = llm_provider or LLMProvider()
         self.fallback = fallback_planner or CleaningPlanner(skill_registry)
         self.max_retries = max_retries
+        # amount columns the executor says must be repaired (K9 (2))
+        self.due_repairs: List[str] = []
         self._skill_catalog_cache: Optional[str] = None
 
     # =========================
@@ -215,7 +217,7 @@ class LLMPlanner:
                 if not (isinstance(raw_plan, dict) and isinstance(raw_plan.get("steps"), list)):
                     raise ValueError("the reply has no steps")
                 if short:
-                    raw_plan = short_plan.expand(raw_plan, intent)
+                    raw_plan = short_plan.expand(raw_plan, intent, self.due_repairs)
 
                 plan = self._postprocess_plan(
                     raw_plan,

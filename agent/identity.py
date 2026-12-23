@@ -84,6 +84,8 @@ def planner_config_fingerprint() -> str:
         "temperature": planner.llm.temperature,
         "max_tokens": planner.llm.max_tokens,
         "max_attempts": planner.max_retries + 1,
+        "steps_code_adds": ["repair_magnitude"],
+        "skip_columns_code_ignores": ["repair_magnitude"],
         "rule_fallback_allowed": rule_fallback_allowed(),
         "confidence_gates": DEFAULT_GLOBAL_CONSTRAINTS,
         "python": platform.python_version(),
