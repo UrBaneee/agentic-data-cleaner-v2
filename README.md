@@ -22,6 +22,36 @@ An MCP (Model Context Protocol) server that exposes data cleaning as structured 
 >   [Used in MAEDA's phase 4 experiment](#update-used-in-maedas-phase-4-experiment) at
 >   the end of this file.
 
+## Version 2: changes for MAEDA V2
+
+V1 and V2 are the two versions of [MAEDA](https://github.com/UrBaneee/MAEDA), a data-analysis agent that uses this server. The "v2" in this repository's name is older and unrelated.
+
+**What changed since commit `1b1b898`, the cleaner MAEDA V1 used.** A request can now carry *constraints*. When it does:
+
+- The server enforces what may be written, removed or renamed. Outliers are never clipped or removed, and blank numbers never get a column's median or mean.
+- The caller can declare a *unit-price rule* (amount = quantity x a group's usual price). If the data passes its consistency check, the rule can fill blank amounts and repair some amounts that are ten, a hundred or a thousand times too large or small.
+- Amounts written as text (currency marks, separators) become numbers when they have only one reading.
+
+**Cleaning result** (MAEDA V2 system, with Claude Haiku 5.5 both answering and planning the cleaning; V1's 119 numeric questions on dirty data, 3 runs per setup):
+
+| Setup | Average correct, of 119 |
+|---|---|
+| No cleaning | 31.7 |
+| The model decides whether to clean | 36.3 |
+| Always clean first | 105 |
+| Clean input (reference) | 118.3 |
+
+Limits:
+
+- The errors here (blank and ten-times-too-large amounts) are the kind the configured rule can repair; gains may be smaller elsewhere.
+- The model could tidy the data itself in every setup; how often it did was not measured.
+- When the model decided, it called the cleaner in 14 of 357 runs.
+- The dirty data differs from the V1 experiment below, so the scores are not comparable.
+
+**Known limitation: refunds.** If a rule's group (such as one product) has a negative amount with a positive quantity, none of its blank amounts are filled (reported as `negative_in_group`).
+
+The formal V1-V2 comparison ([MAEDA](https://github.com/UrBaneee/MAEDA)), on business-event questions, had the cleaning tool off in both versions, so it says nothing about cleaning.
+
 ---
 
 ## Quick Start
@@ -91,6 +121,9 @@ Call `get_cleaning_plan` first to inspect and optionally modify the plan before 
 > Each executed step is now also classified by risk. Lossy steps (for example dropping
 > rows or imputing) are `lossy_reversible` by default and become `high_risk` when they
 > remove or change too large a share of the data, or when a confidence gate skips them.
+
+> **Version 2:** there is now an eighth operation, `repair_magnitude`, and requests with
+> constraints behave differently; see [Version 2](#version-2-changes-for-maeda-v2).
 
 ---
 
